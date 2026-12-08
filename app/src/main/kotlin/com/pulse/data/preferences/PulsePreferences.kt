@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore by preferencesDataStore(name = "pulse_prefs")
 
 data class PulseSettings(
-    val workerBaseUrl: String = "https://pulse.parsosa.workers.dev",
+    val workerBaseUrl: String = "https://pulse-study-private.pages.dev",
     val sessionCookie: String = "",
     val lastSyncRev: Int = 0,
     val lastSyncAt: Long = 0L,
@@ -41,7 +41,7 @@ class PulsePreferences(private val context: Context) {
 
     val settings: Flow<PulseSettings> = context.dataStore.data.map { prefs ->
         PulseSettings(
-            workerBaseUrl = prefs[Keys.WORKER_BASE_URL] ?: "https://pulse.parsosa.workers.dev",
+            workerBaseUrl = prefs[Keys.WORKER_BASE_URL] ?: "https://pulse-study-private.pages.dev",
             sessionCookie = prefs[Keys.SESSION_COOKIE] ?: "",
             lastSyncRev = prefs[Keys.LAST_SYNC_REV] ?: 0,
             lastSyncAt = prefs[Keys.LAST_SYNC_AT] ?: 0L,
