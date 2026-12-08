@@ -70,9 +70,13 @@ class ErrorsViewModel(
 
     override fun onIntent(intent: ErrorsIntent) {
         when (intent) {
-            is ErrorsIntent.OpenCapture -> updateState { copy(isCaptureOpen = intent.open) }
+            is ErrorsIntent.OpenCapture -> {
+                if (!intent.open) attachmentStore.clearCaptures()
+                updateState { copy(isCaptureOpen = intent.open) }
+            }
             is ErrorsIntent.AddCard -> launchGuarded {
                 val relName = intent.attachmentUri?.let { attachmentStore.importFromUri(it) }
+                attachmentStore.clearCaptures()
                 val card = ErrorCard(
                     id = UUID.randomUUID().toString(),
                     subject = intent.subject.ifBlank { state.value.defaultSubject },

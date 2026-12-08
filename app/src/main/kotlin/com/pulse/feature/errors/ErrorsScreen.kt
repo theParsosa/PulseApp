@@ -1,9 +1,5 @@
 package com.pulse.feature.errors
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,8 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Flip
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -34,14 +33,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +68,8 @@ fun ErrorsRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showAll by remember { mutableStateOf(false) }
     var selectedSubject by remember { mutableStateOf<String?>(null) }
+    // G15: snapshot of due-card ids for the one-at-a-time review session; null = list mode.
+    var reviewQueue by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     val baseList = if (showAll) state.allCards else state.dueCards
     val subjects = remember(state.allCards) { state.allCards.map { it.subject }.distinct() }
@@ -85,6 +85,21 @@ fun ErrorsRoute(
                 is ErrorsEffect.ShowError -> onShowMessage(effect.error.userMessageFa)
             }
         }
+    }
+
+    val reviewTargets = remember(state.dueCards, selectedSubject) {
+        if (selectedSubject == null) state.dueCards else state.dueCards.filter { it.subject == selectedSubject }
+    }
+    val cardsById = remember(state.allCards) { state.allCards.associateBy { it.id } }
+    reviewQueue?.let { queue ->
+        ErrorReviewSession(
+            queueIds = queue,
+            cardsById = cardsById,
+            attachmentStore = attachmentStore,
+            onRate = { card, rating -> viewModel.onIntent(ErrorsIntent.Review(card, rating)) },
+            onClose = { reviewQueue = null },
+        )
+        return
     }
 
     LazyColumn(
@@ -111,8 +126,9 @@ fun ErrorsRoute(
                 Button(
                     onClick = { viewModel.onIntent(ErrorsIntent.OpenCapture(true)) },
                 ) {
-                    Icon(Icons.Rounded.AddAPhoto, contentDescription = null)
-                    Text(" ثبت خطا")
+                    Icon(Icons.Rounded.AddAPhoto, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("ثبت خطا")
                 }
             }
         }
@@ -139,6 +155,19 @@ fun ErrorsRoute(
                         onClick = { selectedSubject = if (selectedSubject == subj) null else subj },
                         label = { Text(subj.bidiIsolate()) },
                     )
+                }
+            }
+        }
+
+        if (reviewTargets.isNotEmpty()) {
+            item(key = "review-cta") {
+                Button(
+                    onClick = { reviewQueue = ArrayList(reviewTargets.map { it.id }) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("شروع جلسه مرور · ${reviewTargets.size.toPersianDigits()} کارت")
                 }
             }
         }
@@ -182,8 +211,10 @@ fun ErrorsRoute(
     }
 
     if (state.isCaptureOpen) {
-        SnapErrorDialog(
+        ErrorCaptureSheet(
+            subjects = subjects,
             defaultSubject = state.defaultSubject,
+            attachmentStore = attachmentStore,
             onDismiss = { viewModel.onIntent(ErrorsIntent.OpenCapture(false)) },
             onSave = { subj, q, note, uri ->
                 viewModel.onIntent(ErrorsIntent.AddCard(subj, q, note, uri))
@@ -256,11 +287,11 @@ private fun FlipErrorCard(
                 }
                 if (card.attachmentName != null) {
                     Spacer(Modifier.height(8.dp))
-                    val file = attachmentStore.resolveLocalFile(card.attachmentName)
+                    val file = remember(card.attachmentName) { attachmentStore.resolveLocalFile(card.attachmentName) }
                     if (file != null) {
                         AsyncImage(
                             model = file,
-                            contentDescription = null,
+                            contentDescription = "عکس پیوست کارت",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -278,47 +309,4 @@ private fun FlipErrorCard(
             }
         }
     }
-}
-
-@Composable
-private fun SnapErrorDialog(
-    defaultSubject: String,
-    onDismiss: () -> Unit,
-    onSave: (String, String, String, Uri?) -> Unit,
-) {
-    var subject by remember(defaultSubject) { mutableStateOf(defaultSubject) }
-    var question by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var pickedUri by remember { mutableStateOf<Uri?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) pickedUri = uri
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("ثبت سریع اشتباه (Snap & Tag)") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = subject, onValueChange = { subject = it }, label = { Text("درس") })
-                OutlinedTextField(value = question, onValueChange = { question = it }, label = { Text("سوال یا کلیدواژه") })
-                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("پاسخ و نکته") })
-                OutlinedButton(onClick = {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) {
-                    Text(if (pickedUri == null) "افزودن عکس از گالری" else "عکس انتخاب شد ✓")
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = question.isNotBlank() || pickedUri != null,
-                onClick = { onSave(subject, question.ifBlank { "نکته تصویری" }, note, pickedUri) },
-            ) {
-                Text("ذخیره")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("لغو") }
-        },
-    )
 }
