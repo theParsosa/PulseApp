@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -38,28 +40,29 @@ fun BurnupChart(
     var selectedIdx by remember { mutableStateOf<Int?>(null) }
     val plannedColor = MaterialTheme.colorScheme.outlineVariant
     val doneColor = MaterialTheme.colorScheme.primary
+    val fillTop = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("نمودار پیشرفت تجمعی (Burnup)", style = MaterialTheme.typography.titleMedium)
+        Column(modifier = Modifier.padding(18.dp)) {
+            Text("نمودار پیشرفت کل برنامه (Burnup)", style = MaterialTheme.typography.titleMedium)
             val focusPoint = selectedIdx?.let { points.getOrNull(it) } ?: points.lastOrNull()
             if (focusPoint != null) {
                 val dateFa = JalaliCalendar.formatShort(LocalDate.parse(focusPoint.localDate))
                 Text(
-                    text = "روز ${focusPoint.dayNumber.toPersianDigits()} ($dateFa): انجام‌شده ${focusPoint.completedCumulativeMinutes.toPersianDigits()} از ${focusPoint.plannedCumulativeMinutes.toPersianDigits()} دقیقه",
+                    text = "روز ${focusPoint.dayNumber.toPersianDigits()} ($dateFa) · انجام‌شده ${focusPoint.completedCumulativeMinutes.toPersianDigits()} از ${focusPoint.plannedCumulativeMinutes.toPersianDigits()} دقیقه",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp)
+                    .height(150.dp)
                     .pointerInput(points.size) {
                         detectTapGestures { offset ->
                             if (points.size > 1) {
@@ -77,6 +80,7 @@ fun BurnupChart(
 
                 val plannedPath = Path()
                 val donePath = Path()
+                val fillPath = Path()
                 points.forEachIndexed { idx, p ->
                     val x = idx * stepX
                     val yPlan = size.height - (p.plannedCumulativeMinutes / maxY) * size.height
@@ -84,11 +88,21 @@ fun BurnupChart(
                     if (idx == 0) {
                         plannedPath.moveTo(x, yPlan)
                         donePath.moveTo(x, yDone)
+                        fillPath.moveTo(x, size.height)
+                        fillPath.lineTo(x, yDone)
                     } else {
                         plannedPath.lineTo(x, yPlan)
                         donePath.lineTo(x, yDone)
+                        fillPath.lineTo(x, yDone)
                     }
                 }
+                fillPath.lineTo((points.size - 1) * stepX, size.height)
+                fillPath.close()
+
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(listOf(fillTop, fillTop.copy(alpha = 0f))),
+                )
                 drawPath(plannedPath, color = plannedColor, style = Stroke(width = 4f, cap = StrokeCap.Round))
                 drawPath(donePath, color = doneColor, style = Stroke(width = 6f, cap = StrokeCap.Round))
 
@@ -96,6 +110,12 @@ fun BurnupChart(
                     val p = points[idx]
                     val x = idx * stepX
                     val yDone = size.height - (p.completedCumulativeMinutes / maxY) * size.height
+                    drawLine(
+                        color = doneColor.copy(alpha = 0.35f),
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = 2f,
+                    )
                     drawCircle(color = doneColor, radius = 10f, center = Offset(x, yDone))
                 }
             }

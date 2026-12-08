@@ -2,34 +2,33 @@ package com.pulse
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,16 +58,13 @@ import com.pulse.ui.designsystem.ExpressiveDock
 import com.pulse.ui.designsystem.OrionMessage
 import com.pulse.ui.designsystem.PulseTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.compose.koinViewModel
 
-sealed interface PulseDest {
-    data object Today : PulseDest
-    data object Plan : PulseDest
-    data object Errors : PulseDest
-    data object Analytics : PulseDest
-    data object Settings : PulseDest
-    data class Timer(val taskId: Int) : PulseDest
+sealed interface OverlayDest {
+    data object Settings : OverlayDest
+    data class Timer(val taskId: Int) : OverlayDest
 }
 
 class MainActivity : ComponentActivity() {
@@ -108,8 +104,20 @@ private fun PulseRoot(
     val analyticsVm: AnalyticsViewModel = koinViewModel()
     val settingsVm: SettingsViewModel = koinViewModel()
 
-    val backstack = remember { mutableStateListOf<PulseDest>(if (openSnapErrorOnStart) PulseDest.Errors else PulseDest.Today) }
-    val current = backstack.lastOrNull() ?: PulseDest.Today
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(
+        initialPage = if (openSnapErrorOnStart) 2 else 0,
+        pageCount = { 4 },
+    )
+    var overlay by remember { mutableStateOf<OverlayDest?>(null) }
+
+    BackHandler(enabled = overlay != null || pagerState.currentPage != 0) {
+        if (overlay != null) {
+            overlay = null
+        } else {
+            scope.launch { pagerState.animateScrollToPage(0) }
+        }
+    }
 
     LaunchedEffect(openSnapErrorOnStart) {
         if (openSnapErrorOnStart) errorsVm.onIntent(ErrorsIntent.OpenCapture(true))
@@ -127,8 +135,8 @@ private fun PulseRoot(
     val hideOnScroll = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -12f) dockVisible = false
-                else if (available.y > 12f) dockVisible = true
+                if (available.y < -14f) dockVisible = false
+                else if (available.y > 14f) dockVisible = true
                 return Offset.Zero
             }
         }
@@ -143,8 +151,9 @@ private fun PulseRoot(
         )
     }
 
-    val isRootTab = current is PulseDest.Today || current is PulseDest.Plan ||
-        current is PulseDest.Errors || current is PulseDest.Analytics
+    val tabScrollSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val overlaySpatial = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+    val overlayFade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
     SharedTransitionLayout {
         Box(
@@ -152,92 +161,74 @@ private fun PulseRoot(
                 .fillMaxSize()
                 .nestedScroll(hideOnScroll),
         ) {
-            Scaffold(
-                topBar = {
-                    if (isRootTab) {
-                        TopAppBar(
-                            title = { Text("پالس") },
-                            actions = {
-                                IconButton(onClick = { backstack.add(PulseDest.Settings) }) {
-                                    Icon(Icons.Rounded.Settings, contentDescription = "تنظیمات")
-                                }
-                            },
-                        )
-                    }
-                },
-            ) { innerPadding ->
-                AnimatedContent(
-                    targetState = current,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "pulseNav",
-                ) { dest ->
-                    when (dest) {
-                        PulseDest.Today -> TodayRoute(
-                            viewModel = todayVm,
-                            sharedScope = this@SharedTransitionLayout,
-                            animatedScope = this@AnimatedContent,
-                            onOpenTimer = { id -> backstack.add(PulseDest.Timer(id)) },
-                            onShowMessage = { snackMessage = it },
-                        )
-                        PulseDest.Plan -> PlanRoute(
-                            viewModel = planVm,
-                            onShowMessage = { snackMessage = it },
-                        )
-                        PulseDest.Errors -> ErrorsRoute(
-                            viewModel = errorsVm,
-                            attachmentStore = attachmentStore,
-                            onShowMessage = { snackMessage = it },
-                        )
-                        PulseDest.Analytics -> AnalyticsRoute(
-                            viewModel = analyticsVm,
-                            onShowMessage = { snackMessage = it },
-                        )
-                        PulseDest.Settings -> SettingsScreen(
-                            viewModel = settingsVm,
-                            onBack = { if (backstack.size > 1) backstack.removeAt(backstack.lastIndex) },
-                            onShowMessage = { snackMessage = it },
-                        )
-                        is PulseDest.Timer -> FocusTimerScreen(
-                            taskId = dest.taskId,
-                            viewModel = todayVm,
-                            sharedScope = this@SharedTransitionLayout,
-                            animatedScope = this@AnimatedContent,
-                            onBack = { if (backstack.size > 1) backstack.removeAt(backstack.lastIndex) },
-                        )
-                    }
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                when (page) {
+                    0 -> TodayRoute(
+                        viewModel = todayVm,
+                        sharedScope = this@SharedTransitionLayout,
+                        animatedScope = null,
+                        onOpenTimer = { id -> overlay = OverlayDest.Timer(id) },
+                        onOpenSettings = { overlay = OverlayDest.Settings },
+                        onShowMessage = { snackMessage = it },
+                    )
+                    1 -> PlanRoute(
+                        viewModel = planVm,
+                        onOpenSettings = { overlay = OverlayDest.Settings },
+                        onShowMessage = { snackMessage = it },
+                    )
+                    2 -> ErrorsRoute(
+                        viewModel = errorsVm,
+                        attachmentStore = attachmentStore,
+                        onShowMessage = { snackMessage = it },
+                    )
+                    else -> AnalyticsRoute(
+                        viewModel = analyticsVm,
+                        onOpenSettings = { overlay = OverlayDest.Settings },
+                        onShowMessage = { snackMessage = it },
+                    )
                 }
             }
 
-            if (isRootTab) {
-                val activeRoute = when (current) {
-                    PulseDest.Today -> "today"
-                    PulseDest.Plan -> "plan"
-                    PulseDest.Errors -> "errors"
-                    PulseDest.Analytics -> "analytics"
-                    else -> "today"
+            ExpressiveDock(
+                destinations = destinations,
+                currentIndex = pagerState.currentPage,
+                visible = dockVisible && overlay == null,
+                onSelectIndex = { idx ->
+                    scope.launch {
+                        dockVisible = true
+                        pagerState.animateScrollToPage(idx, animationSpec = tabScrollSpec)
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp),
+            )
+
+            AnimatedVisibility(
+                visible = overlay != null,
+                enter = slideInVertically(overlaySpatial) { it / 6 } + fadeIn(overlayFade),
+                exit = slideOutVertically(overlaySpatial) { it / 6 } + fadeOut(overlayFade),
+            ) {
+                when (val ov = overlay) {
+                    OverlayDest.Settings -> SettingsScreen(
+                        viewModel = settingsVm,
+                        onBack = { overlay = null },
+                        onShowMessage = { snackMessage = it },
+                    )
+                    is OverlayDest.Timer -> FocusTimerScreen(
+                        taskId = ov.taskId,
+                        viewModel = todayVm,
+                        sharedScope = this@SharedTransitionLayout,
+                        animatedScope = this@AnimatedVisibility,
+                        onBack = { overlay = null },
+                    )
+                    null -> Unit
                 }
-                ExpressiveDock(
-                    destinations = destinations,
-                    currentRoute = activeRoute,
-                    visible = dockVisible,
-                    onSelect = { route ->
-                        val target = when (route) {
-                            "today" -> PulseDest.Today
-                            "plan" -> PulseDest.Plan
-                            "errors" -> PulseDest.Errors
-                            else -> PulseDest.Analytics
-                        }
-                        backstack.clear()
-                        backstack.add(target)
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = 16.dp),
-                )
             }
 
             snackMessage?.let { msg ->
@@ -246,7 +237,7 @@ private fun PulseRoot(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = if (isRootTab) 88.dp else 16.dp),
+                        .padding(bottom = if (overlay == null) 88.dp else 16.dp),
                 )
             }
         }

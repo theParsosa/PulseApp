@@ -108,11 +108,31 @@ class PulseApiClient(engine: HttpClientEngine) {
         existingRawState: JsonObject,
         snapshot: SyncSnapshot,
     ): StatePutResult {
-        // Preserve unknown top-level keys from web state while updating `mobile` namespace
+        // Sync both web `done`/`doneAt` map AND `mobile` namespace so Web and Android stay unified
         val mergedState = buildJsonObject {
             for ((k, v) in existingRawState) {
-                if (k != "mobile") put(k, v)
+                if (k != "mobile" && k != "done" && k != "doneAt") put(k, v)
             }
+            val existingDone = (existingRawState["done"] as? JsonObject) ?: buildJsonObject {}
+            val existingDoneAt = (existingRawState["doneAt"] as? JsonObject) ?: buildJsonObject {}
+            put(
+                "done",
+                buildJsonObject {
+                    for ((k, v) in existingDone) put(k, v)
+                    for ((tid, tp) in snapshot.taskProgress) {
+                        if (tp.completed) put(tid.toString(), kotlinx.serialization.json.JsonPrimitive(1))
+                    }
+                }
+            )
+            put(
+                "doneAt",
+                buildJsonObject {
+                    for ((k, v) in existingDoneAt) put(k, v)
+                    for ((tid, tp) in snapshot.taskProgress) {
+                        put(tid.toString(), kotlinx.serialization.json.JsonPrimitive(tp.updatedAt))
+                    }
+                }
+            )
             put("mobile", json.encodeToJsonElement(snapshot))
         }
         val body = buildJsonObject {
@@ -152,7 +172,27 @@ class PulseApiClient(engine: HttpClientEngine) {
     }
 
     private fun extractMobileSnapshot(rawState: JsonObject): SyncSnapshot {
-        val mobileEl = rawState["mobile"] ?: return SyncSnapshot()
-        return runCatching { json.decodeFromJsonElement<SyncSnapshot>(mobileEl) }.getOrDefault(SyncSnapshot())
+        val base = rawState["mobile"]?.let {
+            runCatching { json.decodeFromJsonElement<SyncSnapshot>(it) }.getOrNull()
+        } ?: SyncSnapshot()
+        val webDone = rawState["done"] as? JsonObject ?: return base
+        val webDoneAt = rawState["doneAt"] as? JsonObject
+        val mergedProgress = base.taskProgress.toMutableMap()
+        for ((k, v) in webDone) {
+            val id = k.toIntOrNull() ?: continue
+            val isDone = v.jsonPrimitive.content.let { it == "1" || it == "true" }
+            val ts = webDoneAt?.get(k)?.jsonPrimitive?.longOrNull ?: 1L
+            val cur = mergedProgress[id]
+            if (cur == null || ts > cur.updatedAt) {
+                mergedProgress[id] = com.pulse.domain.model.TaskProgress(
+                    taskId = id,
+                    completed = isDone,
+                    completedAt = if (isDone) ts else null,
+                    actualMinutes = cur?.actualMinutes ?: 0,
+                    updatedAt = ts,
+                )
+            }
+        }
+        return base.copy(taskProgress = mergedProgress)
     }
 }

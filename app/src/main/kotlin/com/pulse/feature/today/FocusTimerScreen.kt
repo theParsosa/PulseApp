@@ -1,6 +1,6 @@
 package com.pulse.feature.today
 
-import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +42,7 @@ fun FocusTimerScreen(
     taskId: Int,
     viewModel: TodayViewModel,
     sharedScope: SharedTransitionScope,
-    animatedScope: AnimatedContentScope,
+    animatedScope: AnimatedVisibilityScope,
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

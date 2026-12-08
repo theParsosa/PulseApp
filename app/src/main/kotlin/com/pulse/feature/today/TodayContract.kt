@@ -2,6 +2,7 @@ package com.pulse.feature.today
 
 import com.pulse.domain.date.JalaliCalendar
 import com.pulse.domain.model.AppError
+import com.pulse.domain.model.PlanDay
 import com.pulse.domain.model.StudyTask
 import com.pulse.domain.model.TaskProgress
 import com.pulse.system.TimerServiceState
@@ -13,8 +14,13 @@ data class TodayUiState(
     val dayNumber: Int? = null,
     val phaseTitle: String = "",
     val examBanner: String? = null,
+    val nextExamCountdown: String? = null,
     val floorShieldOnly: Boolean = false,
+    val showCompleted: Boolean = false,
     val tasks: List<StudyTask> = emptyList(),
+    val upNextTask: StudyTask? = null,
+    val backlogTasks: List<StudyTask> = emptyList(),
+    val allDays: List<PlanDay> = emptyList(),
     val progressMap: Map<Int, TaskProgress> = emptyMap(),
     val completedMinutes: Int = 0,
     val totalMinutes: Int = 0,
@@ -29,10 +35,14 @@ data class TodayUiState(
 }
 
 sealed interface TodayIntent {
+    data class ShiftDay(val deltaDays: Long) : TodayIntent
+    data object JumpToToday : TodayIntent
     data object ToggleFloorShield : TodayIntent
+    data object ToggleShowCompleted : TodayIntent
     data class ToggleTask(val taskId: Int, val completed: Boolean) : TodayIntent
-    data class MoveTaskTomorrow(val task: StudyTask) : TodayIntent
-    data class StartFocus(val task: StudyTask) : TodayIntent
+    data class MoveTaskToDate(val task: StudyTask, val targetDate: String) : TodayIntent
+    data object PullBacklogToToday : TodayIntent
+    data class StartFocus(val task: StudyTask, val customMinutes: Int? = null) : TodayIntent
     data object TogglePauseTimer : TodayIntent
     data object Add5MinTimer : TodayIntent
     data object FinishTimer : TodayIntent
