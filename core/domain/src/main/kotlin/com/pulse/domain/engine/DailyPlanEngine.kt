@@ -41,17 +41,9 @@ object DailyPlanEngine {
         val planDay = manifest.days.firstOrNull { it.localDate == dateIso }
         val activeOverrides = overrides.values.filter { it.deletedAt == null }
 
-        // Map each taskId -> effective localDate string
-        val movedToDate = mutableMapOf<Int, String>()
-        for (ov in activeOverrides) {
-            for ((taskId, destDate) in ov.movedTasks) {
-                movedToDate[taskId] = destDate
-            }
-        }
-
         val allTasksForDay = manifest.tasks.filter { task ->
-            val effectiveDate = movedToDate[task.id] ?: dayByNumber[task.dayNumber]?.localDate
-            effectiveDate == dateIso
+            val planned = dayByNumber[task.dayNumber]?.localDate ?: return@filter false
+            resolveEffectiveTaskDate(task.id, planned, overrides) == dateIso
         }.sortedWith(compareBy<StudyTask> { it.tier.ordinal }.thenBy { it.id })
 
         val floorTasks = allTasksForDay.filter { it.tier == StudyTier.FLOOR }
@@ -85,14 +77,9 @@ object DailyPlanEngine {
         overrides: Map<String, DayOverride>,
     ): List<BurnupPoint> {
         val dayByNumber = manifest.days.associateBy { it.dayNumber }
-        val movedToDate = mutableMapOf<Int, String>()
-        for (ov in overrides.values) {
-            if (ov.deletedAt == null) {
-                movedToDate.putAll(ov.movedTasks)
-            }
-        }
         val tasksByDate = manifest.tasks.groupBy { task ->
-            movedToDate[task.id] ?: dayByNumber[task.dayNumber]?.localDate.orEmpty()
+            val planned = dayByNumber[task.dayNumber]?.localDate.orEmpty()
+            if (planned.isEmpty()) planned else resolveEffectiveTaskDate(task.id, planned, overrides)
         }
 
         var plannedCum = 0
@@ -127,4 +114,23 @@ object DailyPlanEngine {
                 completedTasks = doneTasks.size,
             )
         }
+}
+
+/**
+ * Where a task actually lives after day overrides. A move is recorded on the date the task
+ * was moved *from*, so follow the chain planned -> moved -> moved again. Revisiting a date
+ * (moved back) stops there.
+ */
+fun resolveEffectiveTaskDate(
+    taskId: Int,
+    plannedDate: String,
+    overrides: Map<String, DayOverride>,
+): String {
+    var d = plannedDate
+    val seen = hashSetOf(d)
+    while (true) {
+        val next = overrides[d]?.takeIf { it.deletedAt == null }?.movedTasks?.get(taskId) ?: return d
+        if (!seen.add(next)) return next
+        d = next
+    }
 }

@@ -1,5 +1,8 @@
 package com.pulse.feature.today
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import android.content.Context
 import androidx.lifecycle.viewModelScope
 import com.pulse.core.mvi.BaseViewModel
@@ -23,10 +26,25 @@ class TodayViewModel(
     private val floorShield = MutableStateFlow(false)
     private val showCompleted = MutableStateFlow(false)
     private val selectedDate = MutableStateFlow(LocalDate.now())
+    /** Real calendar today; re-checked every minute so the app rolls over at midnight. */
+    private val todayFlow = MutableStateFlow(LocalDate.now())
     private var lastFloorComplete = false
 
     init {
         launchGuarded { repository.ensureSeededFromAssets() }
+
+        viewModelScope.launch {
+            while (true) {
+                val now = LocalDate.now()
+                val prev = todayFlow.value
+                if (now != prev) {
+                    // If the user was looking at "today", follow the new day.
+                    if (selectedDate.value == prev) selectedDate.value = now
+                    todayFlow.value = now
+                }
+                delay(60_000L)
+            }
+        }
 
         combine(
             selectedDate,
@@ -36,6 +54,7 @@ class TodayViewModel(
             floorShield,
             showCompleted,
             FocusTimerService.timerState,
+            todayFlow,
         ) { arr ->
             val date = arr[0] as LocalDate
             val manifest = arr[1] as com.pulse.domain.model.PlanManifest?
@@ -46,6 +65,7 @@ class TodayViewModel(
             val shield = arr[4] as Boolean
             val showDone = arr[5] as Boolean
             val timer = arr[6] as com.pulse.system.TimerServiceState
+            val todayDate = arr[7] as LocalDate
 
             if (manifest == null) {
                 TodayUiState(selectedDate = date, isLoading = true)
@@ -53,11 +73,19 @@ class TodayViewModel(
                 val summary = DailyPlanEngine.computeDayView(date, manifest, progress, overrides, shield)
                 val phaseTitle = manifest.phases.firstOrNull { it.id == summary.planDay?.phaseId }?.title.orEmpty()
                 val upNext = summary.visibleTasks.firstOrNull { progress[it.id]?.completed != true }
-                val dateIso = date.toString()
+                val todayIso = todayDate.toString()
                 val dayByNum = manifest.days.associateBy { it.dayNumber }
-                val backlog = manifest.tasks.filter { task ->
-                    val taskDate = dayByNum[task.dayNumber]?.localDate ?: return@filter false
-                    taskDate < dateIso && taskDate >= "2026-12-08" && progress[task.id]?.completed != true
+                val planStartIso = manifest.days.minOfOrNull { it.localDate } ?: todayIso
+                val windowStartIso = maxOf(planStartIso, todayDate.minusDays(BACKLOG_LOOKBACK_DAYS).toString())
+                val backlog = if (date != todayDate) {
+                    emptyList()
+                } else {
+                    manifest.tasks.filter { task ->
+                        val planned = dayByNum[task.dayNumber]?.localDate ?: return@filter false
+                        val effective = effectiveTaskDate(task.id, planned, overrides)
+                        effective >= windowStartIso && effective < todayIso &&
+                            progress[task.id]?.completed != true
+                    }
                 }
                 val nextExam = manifest.exams
                     .mapNotNull { ex ->
@@ -104,7 +132,7 @@ class TodayViewModel(
     override fun onIntent(intent: TodayIntent) {
         when (intent) {
             is TodayIntent.ShiftDay -> selectedDate.value = selectedDate.value.plusDays(intent.deltaDays)
-            TodayIntent.JumpToToday -> selectedDate.value = LocalDate.now()
+            TodayIntent.JumpToToday -> selectedDate.value = todayFlow.value
             TodayIntent.ToggleFloorShield -> floorShield.value = !floorShield.value
             TodayIntent.ToggleShowCompleted -> showCompleted.value = !showCompleted.value
             is TodayIntent.ToggleTask -> launchGuarded(
@@ -121,13 +149,25 @@ class TodayViewModel(
                 emitEffect(TodayEffect.ShowUndo("تسک منتقل شد", TodayIntent.UndoMoves(listOf(src to intent.task.id))))
             }
             TodayIntent.PullBacklogToToday -> launchGuarded {
-                val dst = state.value.selectedDate.toString()
-                val dayByNum = state.value.allDays.associateBy { it.dayNumber }
-                for (t in state.value.backlogTasks.take(5)) {
-                    val src = dayByNum[t.dayNumber]?.localDate ?: continue
+                val dst = todayFlow.value.toString()
+                val current = state.value
+                val dayByNum = current.allDays.associateBy { it.dayNumber }
+                val overrides = repository.dayOverridesMap.first()
+                val moves = current.backlogTasks.mapNotNull { t ->
+                    val planned = dayByNum[t.dayNumber]?.localDate ?: return@mapNotNull null
+                    val src = effectiveTaskDate(t.id, planned, overrides)
+                    if (src == dst) return@mapNotNull null
                     repository.moveTaskToDate(src, t.id, dst)
+                    src to t.id
                 }
-                emitEffect(TodayEffect.ShowMessage("تسک‌های عقب‌افتاده به امروز منتقل شدند"))
+                if (moves.isNotEmpty()) {
+                    emitEffect(
+                        TodayEffect.ShowUndo(
+                            "${moves.size.toPersianDigits()} تسک به امروز منتقل شد",
+                            TodayIntent.UndoMoves(moves),
+                        )
+                    )
+                }
             }
             is TodayIntent.UndoMoves -> launchGuarded {
                 for ((src, taskId) in intent.moves) repository.undoMoveTask(src, taskId)
@@ -154,3 +194,12 @@ class TodayViewModel(
         }
     }
 }
+
+/** Backlog only looks this far back, so an old plan doesn't flood today with stale tasks. */
+private const val BACKLOG_LOOKBACK_DAYS = 14L
+
+internal fun effectiveTaskDate(
+    taskId: Int,
+    plannedDate: String,
+    overrides: Map<String, com.pulse.domain.model.DayOverride>,
+): String = com.pulse.domain.engine.resolveEffectiveTaskDate(taskId, plannedDate, overrides)
