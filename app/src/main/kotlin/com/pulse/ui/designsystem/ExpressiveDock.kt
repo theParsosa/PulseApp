@@ -1,8 +1,13 @@
 package com.pulse.ui.designsystem
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,9 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,11 +59,16 @@ fun ExpressiveDock(
     val view = LocalView.current
     val slideFraction by animateFloatAsState(
         targetValue = if (visible) 0f else 1f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
         label = "dockSlide",
     )
-    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntSize>()
-    val fadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val pillEase = tween<Float>(durationMillis = 240, easing = FastOutSlowInEasing)
+    val pillSizeEase = tween<androidx.compose.ui.unit.IntSize>(durationMillis = 240, easing = FastOutSlowInEasing)
+    val pillColorSpec = tween<Color>(durationMillis = 240, easing = FastOutSlowInEasing)
+    val pillPaddingSpec = tween<androidx.compose.ui.unit.Dp>(durationMillis = 240, easing = FastOutSlowInEasing)
 
     Surface(
         modifier = modifier
@@ -83,19 +91,22 @@ fun ExpressiveDock(
         ) {
             destinations.forEachIndexed { index, dest ->
                 val isSelected = index == currentIndex
-                val iconScale = remember { Animatable(1f) }
-                val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-
-                LaunchedEffect(isSelected) {
-                    if (isSelected) {
-                        iconScale.snapTo(0.76f)
-                        iconScale.animateTo(1f, spec)
-                    }
-                }
-
                 val pillShape = RoundedCornerShape(24.dp)
-                val pillColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
-                val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                val pillColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = pillColorSpec,
+                    label = "pillColor",
+                )
+                val contentColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = pillColorSpec,
+                    label = "contentColor",
+                )
+                val horizontalPadding by animateDpAsState(
+                    targetValue = if (isSelected) 14.dp else 11.dp,
+                    animationSpec = pillPaddingSpec,
+                    label = "pillPad",
+                )
                 val tabDesc = "${dest.label}، زبانه ${(index + 1).toPersianDigits()} از ${destinations.size.toPersianDigits()}"
 
                 Surface(
@@ -121,26 +132,21 @@ fun ExpressiveDock(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(horizontal = if (isSelected) 12.dp else 11.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (isSelected) 6.dp else 0.dp),
+                        modifier = Modifier.padding(horizontal = horizontalPadding),
                     ) {
                         Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = dest.icon,
                                 contentDescription = null,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .graphicsLayer {
-                                        scaleX = iconScale.value
-                                        scaleY = iconScale.value
-                                    },
+                                modifier = Modifier.size(22.dp),
                             )
                         }
 
                         AnimatedVisibility(
                             visible = isSelected,
-                            enter = expandHorizontally(spatial) + fadeIn(fadeSpec),
-                            exit = shrinkHorizontally(spatial) + fadeOut(fadeSpec),
+                            enter = expandHorizontally(pillSizeEase, expandFrom = Alignment.Start) + fadeIn(pillEase),
+                            exit = shrinkHorizontally(pillSizeEase, shrinkTowards = Alignment.Start) + fadeOut(tween(160, easing = FastOutSlowInEasing)),
                         ) {
                             Text(
                                 text = dest.label,

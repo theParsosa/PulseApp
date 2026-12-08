@@ -10,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -188,7 +190,7 @@ private fun PulseRoot(
         )
     }
 
-    val tabScrollSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val tabScrollSpec = tween<Float>(durationMillis = 240, easing = FastOutSlowInEasing)
     val overlaySpatial = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
     val overlayFade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
@@ -205,8 +207,7 @@ private fun PulseRoot(
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
-                // B5: horizontal swipes belong to content (SwipeRow); tabs switch via the dock only.
-                userScrollEnabled = false,
+                userScrollEnabled = true,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 when (page) {
@@ -241,7 +242,7 @@ private fun PulseRoot(
 
             ExpressiveDock(
                 destinations = destinations,
-                currentIndex = pagerState.currentPage,
+                currentIndex = pagerState.targetPage,
                 visible = dockVisible && overlay == null,
                 onSelectIndex = { idx ->
                     scope.launch {
