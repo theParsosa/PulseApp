@@ -22,12 +22,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
@@ -236,9 +238,9 @@ fun TodayScreen(
                     TaskRowCard(
                         task = task,
                         completed = false,
-                        onClick = { onIntent(TodayIntent.StartFocus(task)) },
+                        onOpenDetails = { sheetTask = task },
                         onToggleDone = { onIntent(TodayIntent.ToggleTask(task.id, true)) },
-                        onMore = { sheetTask = task },
+                        onStartFocus = { onIntent(TodayIntent.StartFocus(task)) },
                     )
                 }
             }
@@ -277,9 +279,9 @@ fun TodayScreen(
                         TaskRowCard(
                             task = task,
                             completed = true,
-                            onClick = { onIntent(TodayIntent.ToggleTask(task.id, false)) },
+                            onOpenDetails = { sheetTask = task },
                             onToggleDone = { onIntent(TodayIntent.ToggleTask(task.id, false)) },
-                            onMore = { sheetTask = task },
+                            onStartFocus = null,
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -507,9 +509,9 @@ private fun UpNextCard(
 private fun TaskRowCard(
     task: StudyTask,
     completed: Boolean,
-    onClick: () -> Unit,
+    onOpenDetails: () -> Unit,
     onToggleDone: () -> Unit,
-    onMore: () -> Unit,
+    onStartFocus: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val tierLabel = when (task.tier) {
@@ -517,10 +519,15 @@ private fun TaskRowCard(
         StudyTier.TARGET -> "هدف"
         StudyTier.STRETCH -> "کششی"
     }
+    val tierColor = when (task.tier) {
+        StudyTier.FLOOR -> MaterialTheme.colorScheme.primary
+        StudyTier.TARGET -> MaterialTheme.colorScheme.tertiary
+        StudyTier.STRETCH -> MaterialTheme.colorScheme.outlineVariant
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .springClick(onClick = onClick),
+            .springClick(onClickLabel = "نمایش جزئیات", onClick = onOpenDetails),
         shape = RoundedCornerShape(20.dp),
         color = if (completed) {
             MaterialTheme.colorScheme.surfaceContainerLow
@@ -530,15 +537,29 @@ private fun TaskRowCard(
         tonalElevation = if (completed) 0.dp else 2.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            // Tier stripe: floor = primary, target = tertiary, stretch = muted
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(36.dp)
+                    .background(
+                        color = if (completed) tierColor.copy(alpha = 0.38f) else tierColor,
+                        shape = RoundedCornerShape(2.dp),
+                    ),
+            )
             IconButton(onClick = onToggleDone) {
                 Icon(
-                    imageVector = if (completed) Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = if (completed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                    imageVector = if (completed) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = if (completed) {
+                        "بازگرداندن به انجام‌نشده"
+                    } else {
+                        "علامت‌زدن به‌عنوان انجام‌شده"
+                    },
+                    tint = if (completed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -554,8 +575,14 @@ private fun TaskRowCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = onMore) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = "گزینه‌ها")
+            if (onStartFocus != null) {
+                IconButton(onClick = onStartFocus) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "شروع تمرکز",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }

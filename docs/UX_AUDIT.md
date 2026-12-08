@@ -77,7 +77,7 @@ Principles applied everywhere:
 
 ### Phase P0 — correctness & trust
 - [x] S1 `springClick` → `clickable(interactionSource, indication)` + `Role.Button` + scale driven by `collectIsPressedAsState` (no haptic on scroll). Remove duplicate `springClick` on Buttons. (B2, B3)
-- [ ] S2 `TaskRowCard` redesign: ◯/✓ checkbox (labelled), body → details sheet, trailing ▶ start-focus; tier color stripe. (B1, G9, G21)
+- [x] S2 `TaskRowCard` redesign: ◯/✓ checkbox (labelled), body → details sheet, trailing ▶ start-focus; tier color stripe. (B1, G9, G21)
 - [ ] S3 Shell: `userScrollEnabled = false` on pager; restore dock on page change. (B4, B5)
 - [ ] S4 Snackbar host: queued messages + action (Undo) + `liveRegion`. Undo for complete / move / delete error card. (B7, G5, G20)
 - [ ] S5 Backlog: relative to *real today*, start date from manifest, move all with count in message + undo. (B6)
