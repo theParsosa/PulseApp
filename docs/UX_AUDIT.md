@@ -81,7 +81,7 @@ Principles applied everywhere:
 - [x] S3 Shell: `userScrollEnabled = false` on pager; restore dock on page change. (B4, B5)
 - [x] S4 Snackbar host: queued messages + action (Undo) + `liveRegion`. Undo for complete / move / delete error card. (B7, G5, G20)
 - [x] S5 Backlog: relative to *real today*, start date from manifest, move all with count in message + undo. (B6)
-- [ ] S6 `SwipeRow`: draw-phase background, single drag state, 0.9 multiplier, TalkBack custom actions. (G22, G23, G21)
+- [x] S6 `SwipeRow`: draw-phase background, single drag state, 0.9 multiplier, TalkBack custom actions. (G22, G23, G21)
 - [ ] S7 Notification permission request before timer; honour real task minutes. (G7, G8)
 
 ### Phase P1 — core UX

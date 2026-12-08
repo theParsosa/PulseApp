@@ -1,5 +1,6 @@
 package com.pulse.feature.today
 
+import com.pulse.ui.designsystem.swipeRowActionsSemantics
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionScope
@@ -236,6 +237,8 @@ fun TodayScreen(
                         .reveal(index),
                     onSwipeRight = { onIntent(TodayIntent.ToggleTask(task.id, true)) },
                     onSwipeLeft = { sheetTask = task },
+                    rightActionLabel = "تکمیل تسک",
+                    leftActionLabel = "جزئیات و انتقال",
                 ) {
                     TaskRowCard(
                         task = task,
@@ -529,7 +532,8 @@ private fun TaskRowCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .springClick(onClickLabel = "نمایش جزئیات", onClick = onOpenDetails),
+            .springClick(onClickLabel = "نمایش جزئیات", onClick = onOpenDetails)
+            .swipeRowActionsSemantics(),
         shape = RoundedCornerShape(20.dp),
         color = if (completed) {
             MaterialTheme.colorScheme.surfaceContainerLow
