@@ -1,6 +1,8 @@
 package com.pulse.feature.today
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.width
 import android.app.Activity
 import android.content.Context
@@ -89,16 +91,20 @@ fun FocusTimerScreen(
     val scheme = MaterialTheme.colorScheme
     val ringStroke = with(LocalDensity.current) { Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(scheme.primaryContainer.copy(alpha = 0.6f), scheme.surface, scheme.surface),
-                ),
-            )
-            .safeDrawingPadding(),
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = scheme.background,
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(scheme.primaryContainer.copy(alpha = 0.45f), scheme.surface, scheme.surface),
+                    ),
+                )
+                .safeDrawingPadding(),
+        ) {
         IconButton(
             onClick = onBack,
             modifier = Modifier
@@ -171,14 +177,18 @@ fun FocusTimerScreen(
             }
 
             Spacer(Modifier.height(48.dp))
+            val actionPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FilledTonalButton(onClick = { viewModel.onIntent(TodayIntent.Add5MinTimer) }) {
+                FilledTonalButton(
+                    onClick = { viewModel.onIntent(TodayIntent.Add5MinTimer) },
+                    contentPadding = actionPadding,
+                ) {
                     Icon(Icons.Rounded.Add, contentDescription = null)
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("۵ دقیقه")
+                    Text("۵ دقیقه", maxLines = 1, softWrap = false)
                 }
                 FilledIconButton(
                     onClick = { viewModel.onIntent(TodayIntent.TogglePauseTimer) },
@@ -195,12 +205,14 @@ fun FocusTimerScreen(
                         viewModel.onIntent(TodayIntent.FinishTimer)
                         onBack()
                     },
+                    contentPadding = actionPadding,
                 ) {
                     Icon(Icons.Rounded.Check, contentDescription = null)
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("پایان و ثبت")
+                    Text("پایان و ثبت", maxLines = 1, softWrap = false)
                 }
             }
+        }
         }
     }
 }
