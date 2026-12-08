@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -38,9 +39,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -79,6 +84,7 @@ fun FocusTimerScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val timer = state.timer
+    var showFinishConfirm by remember { mutableStateOf(false) }
     val progress = if (timer.totalSeconds <= 0) 0f
     else ((timer.totalSeconds - timer.remainingSeconds).toFloat() / timer.totalSeconds).coerceIn(0f, 1f)
     val mins = timer.remainingSeconds / 60
@@ -206,8 +212,12 @@ fun FocusTimerScreen(
                 }
                 Button(
                     onClick = {
-                        viewModel.onIntent(TodayIntent.FinishTimer)
-                        onBack()
+                        if (timer.isRunning && timer.remainingSeconds > 60) {
+                            showFinishConfirm = true
+                        } else {
+                            viewModel.onIntent(TodayIntent.FinishTimer)
+                            onBack()
+                        }
                     },
                     contentPadding = actionPadding,
                 ) {
@@ -218,6 +228,26 @@ fun FocusTimerScreen(
             }
         }
         }
+    }
+
+    if (showFinishConfirm) {
+        AlertDialog(
+            onDismissRequest = { showFinishConfirm = false },
+            title = { Text("پایان زودهنگام جلسه؟") },
+            text = { Text("هنوز ${mins.toPersianDigits()} دقیقه از تایمر باقی مانده؛ مطمئنی می‌خواهی جلسه را پایان و ثبت کنی؟") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showFinishConfirm = false
+                        viewModel.onIntent(TodayIntent.FinishTimer)
+                        onBack()
+                    },
+                ) { Text("پایان و ثبت") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFinishConfirm = false }) { Text("ادامه جلسه") }
+            },
+        )
     }
 }
 

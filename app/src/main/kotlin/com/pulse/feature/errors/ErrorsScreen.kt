@@ -23,7 +23,9 @@ import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -199,15 +202,34 @@ fun ErrorsRoute(
         }
 
         itemsIndexed(visibleCards, key = { _, card -> card.id }) { idx, card ->
+            var pendingDelete by remember { mutableStateOf(false) }
             FlipErrorCard(
                 card = card,
                 attachmentStore = attachmentStore,
                 onReview = { rating -> viewModel.onIntent(ErrorsIntent.Review(card, rating)) },
-                onDelete = { viewModel.onIntent(ErrorsIntent.Delete(card)) },
+                onDelete = { pendingDelete = true },
                 modifier = Modifier
                     .animateItem()
                     .reveal(idx),
             )
+            if (pendingDelete) {
+                AlertDialog(
+                    onDismissRequest = { pendingDelete = false },
+                    title = { Text("حذف کارت خطا؟") },
+                    text = { Text("«${card.question.bidiIsolate()}» حذف می‌شود.") },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                pendingDelete = false
+                                viewModel.onIntent(ErrorsIntent.Delete(card))
+                            },
+                        ) { Text("حذف") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingDelete = false }) { Text("انصراف") }
+                    },
+                )
+            }
         }
     }
 

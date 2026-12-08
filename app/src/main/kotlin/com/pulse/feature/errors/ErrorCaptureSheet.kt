@@ -2,6 +2,7 @@ package com.pulse.feature.errors
 
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,7 +28,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -83,6 +86,12 @@ internal fun ErrorCaptureSheet(
     // Survives process death while the camera app is in front.
     var pendingCapture by rememberSaveable { mutableStateOf<Uri?>(null) }
     var cameraUnavailable by remember { mutableStateOf(false) }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+    val hasUnsaved = question.isNotBlank() || note.isNotBlank() || imageUri != null
+    val requestDismiss = {
+        if (hasUnsaved) showDiscardConfirm = true else onDismiss()
+    }
+    BackHandler(enabled = hasUnsaved) { showDiscardConfirm = true }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) imageUri = pendingCapture
@@ -102,7 +111,7 @@ internal fun ErrorCaptureSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = requestDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -199,7 +208,7 @@ internal fun ErrorCaptureSheet(
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                TextButton(onClick = onDismiss) { Text("لغو") }
+                TextButton(onClick = requestDismiss) { Text("لغو") }
                 Button(
                     enabled = question.isNotBlank() || imageUri != null,
                     onClick = {
@@ -213,5 +222,24 @@ internal fun ErrorCaptureSheet(
                 ) { Text("ذخیره") }
             }
         }
+    }
+
+    if (showDiscardConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirm = false },
+            title = { Text("صرف‌نظر از تغییرات؟") },
+            text = { Text("متن یا عکس واردشده ذخیره نشده است.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDiscardConfirm = false
+                        onDismiss()
+                    },
+                ) { Text("بستن") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirm = false }) { Text("ادامه ویرایش") }
+            },
+        )
     }
 }

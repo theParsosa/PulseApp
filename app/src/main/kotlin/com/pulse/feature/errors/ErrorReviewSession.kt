@@ -32,8 +32,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,14 +76,18 @@ internal fun ErrorReviewSession(
     var revealed by rememberSaveable { mutableStateOf(false) }
     var againCount by rememberSaveable { mutableIntStateOf(0) }
     var reviewedCount by rememberSaveable { mutableIntStateOf(0) }
+    var showExitConfirm by remember { mutableStateOf(false) }
     val total = queueIds.size
     val current = queueIds.getOrNull(index)?.let(cardsById::get)
+    val requestExit = {
+        if (reviewedCount > 0 && index < total) showExitConfirm = true else onClose()
+    }
 
     // Skip cards deleted elsewhere mid-session.
     LaunchedEffect(index, current == null) {
         if (index < total && current == null) index++
     }
-    BackHandler(onBack = onClose)
+    BackHandler(onBack = requestExit)
 
     Column(
         modifier = Modifier
@@ -91,7 +97,7 @@ internal fun ErrorReviewSession(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = "پایان مرور") }
+            IconButton(onClick = requestExit) { Icon(Icons.Rounded.Close, contentDescription = "پایان مرور") }
             Text("جلسه مرور", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             Text(
                 "${(index.coerceAtMost(total)).toPersianDigits()} از ${total.toPersianDigits()}",
@@ -167,6 +173,25 @@ internal fun ErrorReviewSession(
                 FilledTonalButton(onClick = { rate(ReviewRating.EASY) }, modifier = Modifier.weight(1f)) { Text("آسان") }
             }
         }
+    }
+
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { Text("خروج از جلسه مرور؟") },
+            text = { Text("هنوز ${(total - index).coerceAtLeast(0).toPersianDigits()} کارت باقی مانده است.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showExitConfirm = false
+                        onClose()
+                    },
+                ) { Text("خروج") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirm = false }) { Text("ادامه مرور") }
+            },
+        )
     }
 }
 
