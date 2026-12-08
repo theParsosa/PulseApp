@@ -855,7 +855,7 @@ private fun SyncStatusChip(
     AssistChip(
         onClick = if (status.isLoggedIn) onSync else onOpenSettings,
         enabled = phase !is SyncPhase.Syncing,
-        label = { Text(label, maxLines = 1) },
+        label = { Text(label, maxLines = 1, modifier = Modifier.clearAndSetSemantics {}) },
         leadingIcon = {
             when {
                 !status.isLoggedIn -> Icon(Icons.Rounded.CloudOff, contentDescription = null, modifier = iconMod)
