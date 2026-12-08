@@ -1,0 +1,80 @@
+package com.pulse.system
+
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.os.Process
+import android.provider.Settings
+import com.pulse.domain.engine.RawUsageEvent
+import com.pulse.domain.engine.UsageEventReducer
+import com.pulse.domain.engine.UsageEventType
+import com.pulse.domain.model.DistractionSummary
+import java.time.LocalDate
+import java.time.ZoneId
+
+class DistractionTracker(private val context: Context) {
+    private val defaultDistractors = setOf(
+        "com.instagram.android",
+        "org.telegram.messenger",
+        "com.google.android.youtube",
+        "com.zhiliaoapp.musically",
+        "com.twitter.android",
+    )
+
+    fun hasUsageAccess(): Boolean {
+        val appOps = context.getSystemService(AppOpsManager::class.java)
+        val mode = appOps.unsafeCheckOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            Process.myUid(),
+            context.packageName,
+        )
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    fun openUsageAccessSettings() {
+        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
+    fun queryTodaySummary(today: LocalDate = LocalDate.now()): DistractionSummary {
+        if (!hasUsageAccess()) {
+            return DistractionSummary(today.toString(), 0, emptyList())
+        }
+        val zone = ZoneId.systemDefault()
+        val startMs = today.atStartOfDay(zone).toInstant().toEpochMilli()
+        val endMs = System.currentTimeMillis()
+        val usm = context.getSystemService(UsageStatsManager::class.java)
+        val usageEvents = usm.queryEvents(startMs, endMs)
+        val pm = context.packageManager
+
+        val rawList = mutableListOf<RawUsageEvent>()
+        val event = UsageEvents.Event()
+        while (usageEvents.hasNextEvent()) {
+            usageEvents.getNextEvent(event)
+            val mappedType = when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> UsageEventType.RESUMED
+                UsageEvents.Event.ACTIVITY_PAUSED -> UsageEventType.PAUSED
+                UsageEvents.Event.ACTIVITY_STOPPED -> UsageEventType.STOPPED
+                else -> null
+            } ?: continue
+            val pkg = event.packageName ?: continue
+            if (pkg !in defaultDistractors) continue
+            val label = runCatching {
+                pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+            }.getOrDefault(pkg)
+            rawList += RawUsageEvent(pkg, label, mappedType, event.timeStamp)
+        }
+
+        return UsageEventReducer.summarize(
+            localDate = today.toString(),
+            events = rawList,
+            distractedPackages = defaultDistractors,
+            windowStartMs = startMs,
+            windowEndMs = endMs,
+        )
+    }
+}

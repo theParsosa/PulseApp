@@ -1,0 +1,104 @@
+package com.pulse.feature.plan
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import com.pulse.domain.date.JalaliCalendar
+import com.pulse.domain.engine.BurnupPoint
+import com.pulse.domain.text.toPersianDigits
+import java.time.LocalDate
+import kotlin.math.roundToInt
+
+@Composable
+fun BurnupChart(
+    points: List<BurnupPoint>,
+    modifier: Modifier = Modifier,
+) {
+    var selectedIdx by remember { mutableStateOf<Int?>(null) }
+    val plannedColor = MaterialTheme.colorScheme.outlineVariant
+    val doneColor = MaterialTheme.colorScheme.primary
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("نمودار پیشرفت تجمعی (Burnup)", style = MaterialTheme.typography.titleMedium)
+            val focusPoint = selectedIdx?.let { points.getOrNull(it) } ?: points.lastOrNull()
+            if (focusPoint != null) {
+                val dateFa = JalaliCalendar.formatShort(LocalDate.parse(focusPoint.localDate))
+                Text(
+                    text = "روز ${focusPoint.dayNumber.toPersianDigits()} ($dateFa): انجام‌شده ${focusPoint.completedCumulativeMinutes.toPersianDigits()} از ${focusPoint.plannedCumulativeMinutes.toPersianDigits()} دقیقه",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .pointerInput(points.size) {
+                        detectTapGestures { offset ->
+                            if (points.size > 1) {
+                                val idx = ((offset.x / size.width) * (points.size - 1))
+                                    .roundToInt()
+                                    .coerceIn(0, points.lastIndex)
+                                selectedIdx = idx
+                            }
+                        }
+                    },
+            ) {
+                if (points.size < 2) return@Canvas
+                val maxY = (points.maxOfOrNull { it.plannedCumulativeMinutes } ?: 1).coerceAtLeast(1).toFloat()
+                val stepX = size.width / (points.size - 1)
+
+                val plannedPath = Path()
+                val donePath = Path()
+                points.forEachIndexed { idx, p ->
+                    val x = idx * stepX
+                    val yPlan = size.height - (p.plannedCumulativeMinutes / maxY) * size.height
+                    val yDone = size.height - (p.completedCumulativeMinutes / maxY) * size.height
+                    if (idx == 0) {
+                        plannedPath.moveTo(x, yPlan)
+                        donePath.moveTo(x, yDone)
+                    } else {
+                        plannedPath.lineTo(x, yPlan)
+                        donePath.lineTo(x, yDone)
+                    }
+                }
+                drawPath(plannedPath, color = plannedColor, style = Stroke(width = 4f, cap = StrokeCap.Round))
+                drawPath(donePath, color = doneColor, style = Stroke(width = 6f, cap = StrokeCap.Round))
+
+                selectedIdx?.let { idx ->
+                    val p = points[idx]
+                    val x = idx * stepX
+                    val yDone = size.height - (p.completedCumulativeMinutes / maxY) * size.height
+                    drawCircle(color = doneColor, radius = 10f, center = Offset(x, yDone))
+                }
+            }
+        }
+    }
+}

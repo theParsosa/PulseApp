@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="snap_and_tag_error"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_snap_error"
+        android:shortcutLongLabel="@string/shortcut_snap_error">
+        <intent
+            android:action="com.pulse.action.SNAP_ERROR"
+            android:targetPackage="com.pulse.study"
+            android:targetClass="com.pulse.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,47 @@
+package com.pulse.feature.today
+
+import com.pulse.domain.date.JalaliCalendar
+import com.pulse.domain.model.AppError
+import com.pulse.domain.model.StudyTask
+import com.pulse.domain.model.TaskProgress
+import com.pulse.system.TimerServiceState
+import java.time.LocalDate
+
+data class TodayUiState(
+    val selectedDate: LocalDate = LocalDate.now(),
+    val jalaliHeader: String = JalaliCalendar.formatShort(LocalDate.now()),
+    val dayNumber: Int? = null,
+    val phaseTitle: String = "",
+    val examBanner: String? = null,
+    val floorShieldOnly: Boolean = false,
+    val tasks: List<StudyTask> = emptyList(),
+    val progressMap: Map<Int, TaskProgress> = emptyMap(),
+    val completedMinutes: Int = 0,
+    val totalMinutes: Int = 0,
+    val completedFloorMinutes: Int = 0,
+    val totalFloorMinutes: Int = 0,
+    val isFloorComplete: Boolean = false,
+    val timer: TimerServiceState = TimerServiceState(),
+    val isLoading: Boolean = true,
+) {
+    val progressFraction: Float
+        get() = if (totalMinutes <= 0) 0f else (completedMinutes.toFloat() / totalMinutes).coerceIn(0f, 1f)
+}
+
+sealed interface TodayIntent {
+    data object ToggleFloorShield : TodayIntent
+    data class ToggleTask(val taskId: Int, val completed: Boolean) : TodayIntent
+    data class MoveTaskTomorrow(val task: StudyTask) : TodayIntent
+    data class StartFocus(val task: StudyTask) : TodayIntent
+    data object TogglePauseTimer : TodayIntent
+    data object Add5MinTimer : TodayIntent
+    data object FinishTimer : TodayIntent
+    data object SyncNow : TodayIntent
+}
+
+sealed interface TodayEffect {
+    data object PlayFloorCelebrationHaptic : TodayEffect
+    data class OpenTimer(val taskId: Int) : TodayEffect
+    data class ShowMessage(val text: String) : TodayEffect
+    data class ShowError(val error: AppError) : TodayEffect
+}
