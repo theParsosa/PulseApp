@@ -16,11 +16,29 @@ val EstedadFontFamily = FontFamily(
 )
 
 val PulseTypography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = EstedadFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 52.sp,
+        lineHeight = 60.sp,
+    ),
+    displayMedium = TextStyle(
+        fontFamily = EstedadFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 42.sp,
+        lineHeight = 50.sp,
+    ),
     displaySmall = TextStyle(
         fontFamily = EstedadFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 34.sp,
         lineHeight = 42.sp,
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = EstedadFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 36.sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = EstedadFontFamily,
@@ -46,6 +64,12 @@ val PulseTypography = Typography(
         fontSize = 15.sp,
         lineHeight = 22.sp,
     ),
+    titleSmall = TextStyle(
+        fontFamily = EstedadFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+    ),
     bodyLarge = TextStyle(
         fontFamily = EstedadFontFamily,
         fontWeight = FontWeight.Normal,
@@ -57,6 +81,12 @@ val PulseTypography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
         lineHeight = 20.sp,
+    ),
+    bodySmall = TextStyle(
+        fontFamily = EstedadFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
     ),
     labelLarge = TextStyle(
         fontFamily = EstedadFontFamily,
