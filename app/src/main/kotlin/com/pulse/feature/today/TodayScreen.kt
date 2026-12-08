@@ -57,6 +57,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
@@ -252,23 +253,20 @@ fun TodayScreen(
                         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${state.backlogTasks.size.toPersianDigits()} تسک باقی‌مانده از روزهای قبل (${backlogMins.toPersianDuration()})",
-                                    style = MaterialTheme.typography.titleSmall,
+                            Text(
+                                text = "${state.backlogTasks.size.toPersianDigits()} تسک باقی‌مانده از روزهای قبل (${backlogMins.toPersianDuration()})",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { showBacklogSheet = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = "مدیریت هوشمند تسک‌های جامانده",
                                 )
-                                Text(
-                                    text = "توزیع هوشمند روی بافرها یا تصمیم‌گیری برای هر تسک",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
-                                )
-                            }
-                            TextButton(onClick = { showBacklogSheet = true }) {
-                                Text("مدیریت هوشمند")
                             }
                         }
                     }
