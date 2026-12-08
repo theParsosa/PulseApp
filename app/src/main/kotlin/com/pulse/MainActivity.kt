@@ -191,7 +191,7 @@ private fun PulseRoot(
                     0 -> TodayRoute(
                         viewModel = todayVm,
                         sharedScope = this@SharedTransitionLayout,
-                        animatedScope = null,
+                        openTimerTaskId = (overlay as? OverlayDest.Timer)?.taskId,
                         onOpenTimer = { id -> overlay = OverlayDest.Timer(id) },
                         onOpenSettings = { overlay = OverlayDest.Settings },
                         onShowMessage = { postMessage(PulseMessage(it)) },

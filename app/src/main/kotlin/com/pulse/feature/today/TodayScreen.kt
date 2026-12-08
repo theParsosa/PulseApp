@@ -1,5 +1,8 @@
 package com.pulse.feature.today
 
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import kotlinx.coroutines.delay
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -33,7 +36,6 @@ import android.os.Build
 import android.content.pm.PackageManager
 import android.Manifest
 import com.pulse.ui.designsystem.swipeRowActionsSemantics
-import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
@@ -115,7 +117,7 @@ import java.time.LocalDate
 fun TodayRoute(
     viewModel: TodayViewModel,
     sharedScope: SharedTransitionScope,
-    animatedScope: AnimatedContentScope?,
+    openTimerTaskId: Int?,
     onOpenTimer: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     onShowMessage: (String) -> Unit,
@@ -166,7 +168,7 @@ fun TodayRoute(
     TodayScreen(
         state = state,
         sharedScope = sharedScope,
-        animatedScope = animatedScope,
+        openTimerTaskId = openTimerTaskId,
         onIntent = dispatch,
         onOpenSettings = onOpenSettings,
     )
@@ -177,11 +179,13 @@ fun TodayRoute(
 fun TodayScreen(
     state: TodayUiState,
     sharedScope: SharedTransitionScope,
-    animatedScope: AnimatedContentScope?,
+    openTimerTaskId: Int?,
     onIntent: (TodayIntent) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     var sheetTask by remember { mutableStateOf<StudyTask?>(null) }
+    // G10: which play button launched the timer, so only that one morphs into the ring.
+    var focusOrigin by rememberSaveable { mutableStateOf(FOCUS_FROM_ROW) }
 
     val pendingTasks = remember(state.tasks, state.progressMap) {
         state.tasks.filter { state.progressMap[it.id]?.completed != true }
@@ -260,7 +264,16 @@ fun TodayScreen(
                 item(key = "up-next") {
                     UpNextCard(
                         task = nextTask,
-                        onStartFocus = { onIntent(TodayIntent.StartFocus(nextTask)) },
+                        onStartFocus = {
+                            focusOrigin = FOCUS_FROM_UPNEXT
+                            onIntent(TodayIntent.StartFocus(nextTask))
+                        },
+                        playModifier = sharedScope.focusSource(
+                            taskId = nextTask.id,
+                            active = focusOrigin == FOCUS_FROM_UPNEXT,
+                            openTimerTaskId = openTimerTaskId,
+                            slot = "upnext",
+                        ),
                     )
                 }
             }
@@ -336,7 +349,16 @@ fun TodayScreen(
                         completed = false,
                         onOpenDetails = { sheetTask = task },
                         onToggleDone = { onIntent(TodayIntent.ToggleTask(task.id, true)) },
-                        onStartFocus = { onIntent(TodayIntent.StartFocus(task)) },
+                        onStartFocus = {
+                            focusOrigin = FOCUS_FROM_ROW
+                            onIntent(TodayIntent.StartFocus(task))
+                        },
+                        playModifier = sharedScope.focusSource(
+                            taskId = task.id,
+                            active = focusOrigin == FOCUS_FROM_ROW,
+                            openTimerTaskId = openTimerTaskId,
+                            slot = "row",
+                        ),
                     )
                 }
             }
@@ -412,7 +434,8 @@ fun TodayScreen(
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Rounded.Timer, contentDescription = null)
-                        Text(" ۲۵د پومودورو")
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text("۲۵د پومودورو")
                     }
                     OutlinedButton(
                         onClick = {
@@ -527,6 +550,7 @@ private fun TodayHeroCard(
 private fun UpNextCard(
     task: StudyTask,
     onStartFocus: () -> Unit,
+    playModifier: Modifier = Modifier,
 ) {
     Card(
         modifier = Modifier
@@ -553,9 +577,10 @@ private fun UpNextCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Button(onClick = onStartFocus) {
+            Button(onClick = onStartFocus, modifier = playModifier) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Text(" شروع")
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text("شروع")
             }
         }
     }
@@ -569,6 +594,7 @@ private fun TaskRowCard(
     onToggleDone: () -> Unit,
     onStartFocus: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    playModifier: Modifier = Modifier,
 ) {
     val tierLabel = when (task.tier) {
         StudyTier.FLOOR -> "کف ضروری"
@@ -633,7 +659,7 @@ private fun TaskRowCard(
                 )
             }
             if (onStartFocus != null) {
-                IconButton(onClick = onStartFocus) {
+                IconButton(onClick = onStartFocus, modifier = playModifier) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = "شروع تمرکز",
@@ -849,4 +875,27 @@ private fun relativeSyncLabel(atMs: Long, nowMs: Long): String {
         mins < 24L * 60L -> "${(mins / 60L).toInt().toPersianDigits()} ساعت پیش"
         else -> "${(mins / (24L * 60L)).toInt().toPersianDigits()} روز پیش"
     }
+}
+
+private const val FOCUS_FROM_ROW = "row"
+private const val FOCUS_FROM_UPNEXT = "upnext"
+
+/**
+ * G10: shared-element source for the focus ring. Today isn't inside an AnimatedVisibility, so
+ * visibility is caller-managed: the active button hides while its task's timer overlay is open.
+ * Inactive slots get a unique key so the same task never has two visible sources.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun SharedTransitionScope.focusSource(
+    taskId: Int,
+    active: Boolean,
+    openTimerTaskId: Int?,
+    slot: String,
+): Modifier {
+    val key = if (active) focusSharedKey(taskId) else "$slot-$taskId"
+    return Modifier.sharedElementWithCallerManagedVisibility(
+        rememberSharedContentState(key),
+        !(active && openTimerTaskId == taskId),
+    )
 }
