@@ -709,7 +709,7 @@ private fun TodayHeaderRow(
                 state.dayNumber?.let { append("روز ${it.toPersianDigits()}") }
                 if (state.phaseTitle.isNotBlank()) {
                     if (isNotEmpty()) append(" · ")
-                    append(state.phaseTitle.bidiIsolate())
+                    append(state.phaseTitle.toPersianDigits().bidiIsolate())
                 }
             }
             if (sub.isNotBlank()) {

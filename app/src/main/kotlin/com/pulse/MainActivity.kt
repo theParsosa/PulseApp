@@ -26,6 +26,8 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -136,9 +138,17 @@ private fun PulseRoot(
         }
     }
     val currentMessage = messages.firstOrNull()
+    val a11yManager = LocalAccessibilityManager.current
     LaunchedEffect(currentMessage) {
         if (currentMessage != null) {
-            delay(if (currentMessage.onAction != null) 6000L else 3200L)
+            val baseTimeout = if (currentMessage.onAction != null) 6000L else 3200L
+            val effectiveTimeout = a11yManager?.calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis = baseTimeout,
+                containsIcons = true,
+                containsText = true,
+                containsControls = currentMessage.onAction != null,
+            ) ?: baseTimeout
+            delay(effectiveTimeout)
             messages.remove(currentMessage)
         }
     }
@@ -182,12 +192,16 @@ private fun PulseRoot(
     val overlaySpatial = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
     val overlayFade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
-    SharedTransitionLayout {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(hideOnScroll),
-        ) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        SharedTransitionLayout {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(hideOnScroll),
+            ) {
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
@@ -275,5 +289,6 @@ private fun PulseRoot(
                 )
             }
         }
+    }
     }
 }
