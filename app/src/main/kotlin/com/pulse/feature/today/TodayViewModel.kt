@@ -111,11 +111,14 @@ class TodayViewModel(
                 onError = { launchGuarded { emitEffect(TodayEffect.ShowError(it)) } }
             ) {
                 repository.toggleTaskDone(intent.taskId, intent.completed)
+                if (intent.completed) {
+                    emitEffect(TodayEffect.ShowUndo("تسک انجام شد", TodayIntent.ToggleTask(intent.taskId, false)))
+                }
             }
             is TodayIntent.MoveTaskToDate -> launchGuarded {
                 val src = state.value.selectedDate.toString()
                 repository.moveTaskToDate(src, intent.task.id, intent.targetDate)
-                emitEffect(TodayEffect.ShowMessage("تسک منتقل شد"))
+                emitEffect(TodayEffect.ShowUndo("تسک منتقل شد", TodayIntent.UndoMoves(listOf(src to intent.task.id))))
             }
             TodayIntent.PullBacklogToToday -> launchGuarded {
                 val dst = state.value.selectedDate.toString()
@@ -125,6 +128,9 @@ class TodayViewModel(
                     repository.moveTaskToDate(src, t.id, dst)
                 }
                 emitEffect(TodayEffect.ShowMessage("تسک‌های عقب‌افتاده به امروز منتقل شدند"))
+            }
+            is TodayIntent.UndoMoves -> launchGuarded {
+                for ((src, taskId) in intent.moves) repository.undoMoveTask(src, taskId)
             }
             is TodayIntent.StartFocus -> launchGuarded {
                 FocusTimerService.start(

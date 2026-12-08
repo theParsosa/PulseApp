@@ -128,6 +128,22 @@ class PulseRepository(
         enqueueSync(now)
     }
 
+    /** Reverts one [moveTaskToDate] (undo). No-op if [taskId] isn't moved away from [sourceDate]. */
+    suspend fun undoMoveTask(sourceDate: String, taskId: Int) {
+        val now = System.currentTimeMillis()
+        val existing = userDao.getAllDayOverrides().firstOrNull { it.localDate == sourceDate }?.toDomain() ?: return
+        if (taskId !in existing.movedTasks) return
+        val next = DayOverride(
+            localDate = sourceDate,
+            customCapMinutes = existing.customCapMinutes,
+            movedTasks = existing.movedTasks - taskId,
+            updatedAt = now,
+            deletedAt = null,
+        )
+        userDao.upsertDayOverride(next.toEntity())
+        enqueueSync(now)
+    }
+
     suspend fun updateDayCap(localDate: String, newCapMinutes: Int) {
         val now = System.currentTimeMillis()
         val existing = userDao.getAllDayOverrides().firstOrNull { it.localDate == localDate }?.toDomain()
@@ -176,6 +192,11 @@ class PulseRepository(
         val now = System.currentTimeMillis()
         userDao.upsertErrorCard(card.copy(updatedAt = now, deletedAt = now).toEntity())
         enqueueSync(now)
+    }
+
+    /** Undo for [deleteErrorCard] — delete is a soft delete, so clearing deletedAt restores it. */
+    suspend fun restoreErrorCard(card: ErrorCard) {
+        saveErrorCard(card.copy(deletedAt = null))
     }
 
     suspend fun saveMockResult(mock: MockResult) {

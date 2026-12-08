@@ -37,6 +37,8 @@ data class TodayUiState(
 sealed interface TodayIntent {
     data class ShiftDay(val deltaDays: Long) : TodayIntent
     data object JumpToToday : TodayIntent
+    /** Undo of one or more moves: (sourceDate ISO, taskId). */
+    data class UndoMoves(val moves: List<Pair<String, Int>>) : TodayIntent
     data object ToggleFloorShield : TodayIntent
     data object ToggleShowCompleted : TodayIntent
     data class ToggleTask(val taskId: Int, val completed: Boolean) : TodayIntent
@@ -53,5 +55,6 @@ sealed interface TodayEffect {
     data object PlayFloorCelebrationHaptic : TodayEffect
     data class OpenTimer(val taskId: Int) : TodayEffect
     data class ShowMessage(val text: String) : TodayEffect
+    data class ShowUndo(val text: String, val undo: TodayIntent) : TodayEffect
     data class ShowError(val error: AppError) : TodayEffect
 }

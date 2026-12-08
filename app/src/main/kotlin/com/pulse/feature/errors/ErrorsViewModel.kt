@@ -32,10 +32,12 @@ sealed interface ErrorsIntent {
     ) : ErrorsIntent
     data class Review(val card: ErrorCard, val rating: ReviewRating) : ErrorsIntent
     data class Delete(val card: ErrorCard) : ErrorsIntent
+    data class Restore(val card: ErrorCard) : ErrorsIntent
 }
 
 sealed interface ErrorsEffect {
     data class ShowMessage(val text: String) : ErrorsEffect
+    data class ShowUndo(val text: String, val undo: ErrorsIntent) : ErrorsEffect
     data class ShowError(val error: AppError) : ErrorsEffect
 }
 
@@ -89,7 +91,10 @@ class ErrorsViewModel(
             }
             is ErrorsIntent.Delete -> launchGuarded {
                 repository.deleteErrorCard(intent.card)
-                emitEffect(ErrorsEffect.ShowMessage("حذف شد"))
+                emitEffect(ErrorsEffect.ShowUndo("کارت خطا حذف شد", ErrorsIntent.Restore(intent.card)))
+            }
+            is ErrorsIntent.Restore -> launchGuarded {
+                repository.restoreErrorCard(intent.card)
             }
         }
     }

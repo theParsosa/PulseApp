@@ -86,6 +86,7 @@ fun TodayRoute(
     onOpenTimer: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onShowUndo: (String, () -> Unit) -> Unit = { text, _ -> onShowMessage(text) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val view = LocalView.current
@@ -96,6 +97,7 @@ fun TodayRoute(
                 TodayEffect.PlayFloorCelebrationHaptic -> PulseHaptics.floorCelebration(view)
                 is TodayEffect.OpenTimer -> onOpenTimer(effect.taskId)
                 is TodayEffect.ShowMessage -> onShowMessage(effect.text)
+                is TodayEffect.ShowUndo -> onShowUndo(effect.text) { viewModel.onIntent(effect.undo) }
                 is TodayEffect.ShowError -> onShowMessage(effect.error.userMessageFa)
             }
         }

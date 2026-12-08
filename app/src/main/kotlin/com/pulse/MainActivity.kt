@@ -1,5 +1,7 @@
 package com.pulse
 
+import com.pulse.ui.designsystem.PulseMessage
+import androidx.compose.runtime.mutableStateListOf
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -123,12 +125,24 @@ private fun PulseRoot(
         if (openSnapErrorOnStart) errorsVm.onIntent(ErrorsIntent.OpenCapture(true))
     }
 
-    var snackMessage by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(snackMessage) {
-        if (snackMessage != null) {
-            delay(3200L)
-            snackMessage = null
+    // G20: queued messages (no overwrite), optional action (Undo), longer dwell when actionable.
+    val messages = remember { mutableStateListOf<PulseMessage>() }
+    val postMessage: (PulseMessage) -> Unit = { m ->
+        val duplicate = m.onAction == null && messages.any { it.onAction == null && it.text == m.text }
+        if (!duplicate) {
+            messages.add(m)
+            while (messages.size > 3) messages.removeAt(1)
         }
+    }
+    val currentMessage = messages.firstOrNull()
+    LaunchedEffect(currentMessage) {
+        if (currentMessage != null) {
+            delay(if (currentMessage.onAction != null) 6000L else 3200L)
+            messages.remove(currentMessage)
+        }
+    }
+    val postUndo: (String, () -> Unit) -> Unit = { text, undo ->
+        postMessage(PulseMessage(text, actionLabel = "بازگردانی", onAction = undo))
     }
 
     var dockVisible by remember { mutableStateOf(true) }
@@ -180,22 +194,24 @@ private fun PulseRoot(
                         animatedScope = null,
                         onOpenTimer = { id -> overlay = OverlayDest.Timer(id) },
                         onOpenSettings = { overlay = OverlayDest.Settings },
-                        onShowMessage = { snackMessage = it },
+                        onShowMessage = { postMessage(PulseMessage(it)) },
+                        onShowUndo = postUndo,
                     )
                     1 -> PlanRoute(
                         viewModel = planVm,
                         onOpenSettings = { overlay = OverlayDest.Settings },
-                        onShowMessage = { snackMessage = it },
+                        onShowMessage = { postMessage(PulseMessage(it)) },
                     )
                     2 -> ErrorsRoute(
                         viewModel = errorsVm,
                         attachmentStore = attachmentStore,
-                        onShowMessage = { snackMessage = it },
+                        onShowMessage = { postMessage(PulseMessage(it)) },
+                        onShowUndo = postUndo,
                     )
                     else -> AnalyticsRoute(
                         viewModel = analyticsVm,
                         onOpenSettings = { overlay = OverlayDest.Settings },
-                        onShowMessage = { snackMessage = it },
+                        onShowMessage = { postMessage(PulseMessage(it)) },
                     )
                 }
             }
@@ -225,7 +241,7 @@ private fun PulseRoot(
                     OverlayDest.Settings -> SettingsScreen(
                         viewModel = settingsVm,
                         onBack = { overlay = null },
-                        onShowMessage = { snackMessage = it },
+                        onShowMessage = { postMessage(PulseMessage(it)) },
                     )
                     is OverlayDest.Timer -> FocusTimerScreen(
                         taskId = ov.taskId,
@@ -238,9 +254,11 @@ private fun PulseRoot(
                 }
             }
 
-            snackMessage?.let { msg ->
+            currentMessage?.let { msg ->
                 OrionMessage(
-                    message = msg,
+                    message = msg.text,
+                    actionLabel = msg.actionLabel,
+                    onAction = msg.onAction?.let { act -> { act(); messages.remove(msg) } },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()

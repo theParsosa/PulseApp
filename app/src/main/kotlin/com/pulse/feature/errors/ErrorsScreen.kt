@@ -65,6 +65,7 @@ fun ErrorsRoute(
     viewModel: ErrorsViewModel,
     attachmentStore: ErrorAttachmentStore,
     onShowMessage: (String) -> Unit,
+    onShowUndo: (String, () -> Unit) -> Unit = { text, _ -> onShowMessage(text) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showAll by remember { mutableStateOf(false) }
@@ -80,6 +81,7 @@ fun ErrorsRoute(
         viewModel.effects.collect { effect ->
             when (effect) {
                 is ErrorsEffect.ShowMessage -> onShowMessage(effect.text)
+                is ErrorsEffect.ShowUndo -> onShowUndo(effect.text) { viewModel.onIntent(effect.undo) }
                 is ErrorsEffect.ShowError -> onShowMessage(effect.error.userMessageFa)
             }
         }
