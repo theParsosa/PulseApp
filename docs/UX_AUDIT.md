@@ -90,7 +90,7 @@ Principles applied everywhere:
 - [x] S10 Immersive focus screen + wired shared element. (G10)
 - [x] S11 Plan: progress/overload chips, cap stepper with warning bar, date picker move. (G11–G14)
 - [x] S12 Errors: review session mode; capture bottom sheet with subject chips + camera. (G15, G16)
-- [ ] S13 Settings: theme mode segmented button, permission rows, password toggle. (G18, G19)
+- [x] S13 Settings: theme mode segmented button, permission rows, password toggle. (G18, G19)
 
 ### Phase P2 — delight
 - [ ] S14 Analytics visuals: study-vs-distraction bar, Medofast sparkline, subject bars. (G17)

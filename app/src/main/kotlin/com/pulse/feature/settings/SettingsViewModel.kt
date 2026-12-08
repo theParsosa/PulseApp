@@ -26,6 +26,7 @@ sealed interface SettingsIntent {
     data class SetCalmMotion(val enabled: Boolean) : SettingsIntent
     data class SetOledBlack(val enabled: Boolean) : SettingsIntent
     data class SetDynamicColor(val enabled: Boolean) : SettingsIntent
+    data class SetDarkMode(val mode: String) : SettingsIntent
 }
 
 sealed interface SettingsEffect {
@@ -79,6 +80,7 @@ class SettingsViewModel(
             is SettingsIntent.SetCalmMotion -> launchGuarded { prefs.setCalmMotion(intent.enabled) }
             is SettingsIntent.SetOledBlack -> launchGuarded { prefs.setOledBlack(intent.enabled) }
             is SettingsIntent.SetDynamicColor -> launchGuarded { prefs.setDynamicColor(intent.enabled) }
+            is SettingsIntent.SetDarkMode -> launchGuarded { prefs.setDarkMode(intent.mode) }
         }
     }
 }
