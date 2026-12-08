@@ -1,5 +1,12 @@
 package com.pulse.feature.today
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.content.pm.PackageManager
+import android.Manifest
 import com.pulse.ui.designsystem.swipeRowActionsSemantics
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
@@ -91,6 +98,33 @@ fun TodayRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val view = LocalView.current
+    val context = LocalContext.current
+
+    // G8: ask for POST_NOTIFICATIONS (Android 13+) before the first focus timer, at most once
+    // per screen lifetime. The timer starts either way; denial only loses lockscreen controls.
+    val pendingFocus = remember { arrayOfNulls<TodayIntent>(1) }
+    val askedNotif = remember { BooleanArray(1) }
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        pendingFocus[0]?.let { viewModel.onIntent(it) }
+        pendingFocus[0] = null
+        if (!granted) onShowMessage("بدون اجازه اعلان، کنترل تایمر روی صفحه قفل نمایش داده نمی‌شود")
+    }
+    val dispatch: (TodayIntent) -> Unit = remember(viewModel, notifPermission) {
+        { intent ->
+            val needsPermission = intent is TodayIntent.StartFocus &&
+                !askedNotif[0] &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            if (needsPermission) {
+                askedNotif[0] = true
+                pendingFocus[0] = intent
+                notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.onIntent(intent)
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
@@ -108,7 +142,7 @@ fun TodayRoute(
         state = state,
         sharedScope = sharedScope,
         animatedScope = animatedScope,
-        onIntent = viewModel::onIntent,
+        onIntent = dispatch,
         onOpenSettings = onOpenSettings,
     )
 }

@@ -178,7 +178,7 @@ class TodayViewModel(
                     taskId = intent.task.id,
                     title = intent.task.title,
                     subject = intent.task.subject,
-                    minutes = intent.customMinutes ?: intent.task.minutes.coerceAtLeast(15),
+                    minutes = intent.customMinutes ?: intent.task.minutes.coerceAtLeast(1),
                 )
                 emitEffect(TodayEffect.OpenTimer(intent.task.id))
             }

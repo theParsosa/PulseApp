@@ -82,7 +82,7 @@ Principles applied everywhere:
 - [x] S4 Snackbar host: queued messages + action (Undo) + `liveRegion`. Undo for complete / move / delete error card. (B7, G5, G20)
 - [x] S5 Backlog: relative to *real today*, start date from manifest, move all with count in message + undo. (B6)
 - [x] S6 `SwipeRow`: draw-phase background, single drag state, 0.9 multiplier, TalkBack custom actions. (G22, G23, G21)
-- [ ] S7 Notification permission request before timer; honour real task minutes. (G7, G8)
+- [x] S7 Notification permission request before timer; honour real task minutes. (G7, G8)
 
 ### Phase P1 — core UX
 - [ ] S8 Today header split + week strip with completion dots + «امروز» chip; shield chip label fix; celebratory vs empty states. (G1–G4)
