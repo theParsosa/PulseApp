@@ -29,7 +29,13 @@ data class TodayUiState(
     val isFloorComplete: Boolean = false,
     val timer: TimerServiceState = TimerServiceState(),
     val isLoading: Boolean = true,
+    /** Real calendar today (rolls over at midnight). */
+    val today: LocalDate = LocalDate.now(),
+    /** Whether the selected day has any planned/moved tasks at all (rest day vs. all done). */
+    val hasTasksForDay: Boolean = false,
+    val weekStrip: List<WeekDayChip> = emptyList(),
 ) {
+    val isToday: Boolean get() = selectedDate == today
     val progressFraction: Float
         get() = if (totalMinutes <= 0) 0f else (completedMinutes.toFloat() / totalMinutes).coerceIn(0f, 1f)
 }
@@ -37,6 +43,7 @@ data class TodayUiState(
 sealed interface TodayIntent {
     data class ShiftDay(val deltaDays: Long) : TodayIntent
     data object JumpToToday : TodayIntent
+    data class SelectDate(val date: LocalDate) : TodayIntent
     /** Undo of one or more moves: (sourceDate ISO, taskId). */
     data class UndoMoves(val moves: List<Pair<String, Int>>) : TodayIntent
     data object ToggleFloorShield : TodayIntent
@@ -58,3 +65,15 @@ sealed interface TodayEffect {
     data class ShowUndo(val text: String, val undo: TodayIntent) : TodayEffect
     data class ShowError(val error: AppError) : TodayEffect
 }
+
+/** One cell of the Saturday-first week strip. */
+data class WeekDayChip(
+    val date: LocalDate,
+    val weekdayLabel: String,
+    val dayOfMonth: String,
+    /** Completed minutes / total minutes, 0..1. */
+    val completion: Float,
+    val hasTasks: Boolean,
+    val isToday: Boolean,
+    val isSelected: Boolean,
+)

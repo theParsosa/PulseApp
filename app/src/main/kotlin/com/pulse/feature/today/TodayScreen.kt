@@ -1,5 +1,19 @@
 package com.pulse.feature.today
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.activity.result.contract.ActivityResultContracts
@@ -194,12 +208,16 @@ fun TodayScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "header") {
+                TodayHeaderRow(state = state, onIntent = onIntent, onOpenSettings = onOpenSettings)
+            }
+            if (state.weekStrip.isNotEmpty()) {
+                item(key = "week") {
+                    WeekStrip(days = state.weekStrip, onIntent = onIntent)
+                }
+            }
             item(key = "hero") {
-                TodayHeroCard(
-                    state = state,
-                    onIntent = onIntent,
-                    onOpenSettings = onOpenSettings,
-                )
+                TodayHeroCard(state = state, onIntent = onIntent)
             }
 
             if (state.backlogTasks.isNotEmpty()) {
@@ -238,21 +256,49 @@ fun TodayScreen(
 
             if (pendingTasks.isEmpty() && !state.isLoading) {
                 item(key = "empty-day") {
+                    val allDone = state.hasTasksForDay
+                    val (title, body) = when {
+                        allDone && state.floorShieldOnly ->
+                            "کف این روز کامل شد" to
+                                "سپر کف را خاموش کن تا بقیه‌ی تسک‌ها را ببینی."
+                        allDone ->
+                            "آفرین! همه‌ی تسک‌های این روز انجام شد" to
+                                "می‌توانی استراحت کنی یا از نوار هفته تسک‌های روز بعد را ببینی."
+                        else ->
+                            "برای این روز تسکی برنامه‌ریزی نشده" to
+                                "روز استراحت است. از نوار هفته روز دیگری را انتخاب کن."
+                    }
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (allDone) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                        ),
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
+                                .padding(24.dp)
+                                .semantics(mergeDescendants = true) {},
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text("همه تسک‌های این روز انجام شده یا خالی است!", style = MaterialTheme.typography.titleMedium)
+                            if (allDone) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(36.dp),
+                                )
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            Text(title, style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "می‌توانی با دکمه‌های بالا روز بعد را ببینی یا با کشش اختیاری جلو بیفتی.",
+                                body,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -382,7 +428,6 @@ fun TodayScreen(
 private fun TodayHeroCard(
     state: TodayUiState,
     onIntent: (TodayIntent) -> Unit,
-    onOpenSettings: () -> Unit,
 ) {
     val bgColor by animateColorAsState(
         targetValue = when {
@@ -402,45 +447,6 @@ private fun TodayHeroCard(
         colors = CardDefaults.cardColors(containerColor = bgColor),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = { onIntent(TodayIntent.ShiftDay(-1)) }) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "روز قبل")
-                    }
-                    Column(
-                        modifier = Modifier.springClick { onIntent(TodayIntent.JumpToToday) }
-                    ) {
-                        Text(state.jalaliHeader, style = MaterialTheme.typography.titleLarge)
-                        val isToday = state.selectedDate == LocalDate.now()
-                        val sub = buildString {
-                            if (isToday) append("امروز · ")
-                            state.dayNumber?.let { append("روز ${it.toPersianDigits()}") }
-                            if (state.phaseTitle.isNotBlank()) append(" · ${state.phaseTitle.bidiIsolate()}")
-                        }
-                        if (sub.isNotBlank()) {
-                            Text(sub, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    IconButton(onClick = { onIntent(TodayIntent.ShiftDay(1)) }) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "روز بعد")
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { onIntent(TodayIntent.SyncNow) }) {
-                        Icon(Icons.Rounded.Sync, contentDescription = "همگام‌سازی")
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "تنظیمات")
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -498,7 +504,7 @@ private fun TodayHeroCard(
                 FilterChip(
                     selected = state.floorShieldOnly,
                     onClick = { onIntent(TodayIntent.ToggleFloorShield) },
-                    label = { Text(if (state.floorShieldOnly) "سپر کف فعال" else "حالت بدون عذاب وجدان") },
+                    label = { Text("سپر کف") },
                     leadingIcon = { Icon(Icons.Rounded.Shield, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 )
             }
@@ -625,5 +631,146 @@ private fun TaskRowCard(
                 }
             }
         }
+    }
+}
+
+/** G2: date + phase on the start side, «امروز» return chip when away, sync and settings at the end. */
+@Composable
+private fun TodayHeaderRow(
+    state: TodayUiState,
+    onIntent: (TodayIntent) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .semantics(mergeDescendants = true) { heading() },
+        ) {
+            Text(
+                text = state.jalaliHeader,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val sub = buildString {
+                state.dayNumber?.let { append("روز ${it.toPersianDigits()}") }
+                if (state.phaseTitle.isNotBlank()) {
+                    if (isNotEmpty()) append(" · ")
+                    append(state.phaseTitle.bidiIsolate())
+                }
+            }
+            if (sub.isNotBlank()) {
+                Text(
+                    text = sub,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (!state.isToday) {
+            AssistChip(
+                onClick = { onIntent(TodayIntent.JumpToToday) },
+                label = { Text("امروز") },
+            )
+        }
+        IconButton(onClick = { onIntent(TodayIntent.SyncNow) }) {
+            Icon(Icons.Rounded.Sync, contentDescription = "همگام‌سازی")
+        }
+        IconButton(onClick = onOpenSettings) {
+            Icon(Icons.Rounded.Settings, contentDescription = "تنظیمات")
+        }
+    }
+}
+
+/** G3: Saturday-first week strip with per-day completion dots; arrows page by week. */
+@Composable
+private fun WeekStrip(
+    days: List<WeekDayChip>,
+    onIntent: (TodayIntent) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Auto-mirrored "back" arrow: points to the start edge in both LTR and RTL.
+        IconButton(onClick = { onIntent(TodayIntent.ShiftDay(-7)) }) {
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "هفته قبل")
+        }
+        days.forEach { d ->
+            WeekDayCell(
+                chip = d,
+                onSelect = { onIntent(TodayIntent.SelectDate(d.date)) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        IconButton(onClick = { onIntent(TodayIntent.ShiftDay(7)) }) {
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "هفته بعد")
+        }
+    }
+}
+
+@Composable
+private fun WeekDayCell(
+    chip: WeekDayChip,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    val fg = if (chip.isSelected) scheme.onPrimary else scheme.onSurface
+    val accent = if (chip.isSelected) scheme.onPrimary else scheme.primary
+    val dot = when {
+        !chip.hasTasks -> Color.Transparent
+        chip.completion >= 1f -> accent
+        chip.completion > 0f -> accent.copy(alpha = 0.45f)
+        else -> (if (chip.isSelected) scheme.onPrimary else scheme.outline).copy(alpha = 0.4f)
+    }
+    val status = when {
+        !chip.hasTasks -> "بدون تسک"
+        chip.completion >= 1f -> "کامل"
+        chip.completion > 0f -> "${(chip.completion * 100).toInt().toPersianDigits()}٪ انجام‌شده"
+        else -> "شروع‌نشده"
+    }
+    val desc = buildString {
+        append(chip.dayOfMonth)
+        append("، ")
+        append(status)
+        if (chip.isToday) append("، امروز")
+    }
+    Column(
+        modifier = modifier
+            .padding(horizontal = 2.dp)
+            .clip(shape)
+            .background(if (chip.isSelected) scheme.primary else Color.Transparent)
+            .then(
+                if (chip.isToday && !chip.isSelected) Modifier.border(1.5.dp, scheme.primary, shape) else Modifier
+            )
+            .clickable(role = Role.Tab, onClickLabel = "نمایش این روز", onClick = onSelect)
+            .clearAndSetSemantics {
+                contentDescription = desc
+                selected = chip.isSelected
+                role = Role.Tab
+                onClick(label = "نمایش این روز") { onSelect(); true }
+            }
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(chip.weekdayLabel, style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.75f))
+        Text(chip.dayOfMonth, style = MaterialTheme.typography.titleSmall, color = fg)
+        Spacer(Modifier.height(3.dp))
+        Box(
+            Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(dot)
+        )
     }
 }

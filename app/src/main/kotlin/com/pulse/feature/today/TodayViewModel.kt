@@ -97,6 +97,30 @@ class TodayViewModel(
                     if (d == 0L) "امروز: $title" else "${d.toInt().toPersianDigits()} روز تا $title"
                 }
 
+                // Saturday-first week containing the selected date, with per-day completion.
+                val weekStart = date.minusDays(((date.dayOfWeek.value + 1) % 7).toLong())
+                val weekDates = (0L..6L).map { weekStart.plusDays(it) }
+                val weekIso = weekDates.map { it.toString() }.toSet()
+                val weekTasks = manifest.tasks.mapNotNull { t ->
+                    val planned = dayByNum[t.dayNumber]?.localDate ?: return@mapNotNull null
+                    val eff = effectiveTaskDate(t.id, planned, overrides)
+                    if (eff in weekIso) eff to t else null
+                }.groupBy({ it.first }, { it.second })
+                val weekStrip = weekDates.mapIndexed { i, d ->
+                    val ts = weekTasks[d.toString()].orEmpty()
+                    val total = ts.sumOf { it.minutes }
+                    val done = ts.filter { progress[it.id]?.completed == true }.sumOf { it.minutes }
+                    WeekDayChip(
+                        date = d,
+                        weekdayLabel = PERSIAN_WEEKDAYS[i],
+                        dayOfMonth = JalaliCalendar.fromLocalDate(d).day.toPersianDigits(),
+                        completion = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f,
+                        hasTasks = ts.isNotEmpty(),
+                        isToday = d == todayDate,
+                        isSelected = d == date,
+                    )
+                }
+
                 TodayUiState(
                     selectedDate = date,
                     jalaliHeader = JalaliCalendar.fromLocalDate(date).formatLongPersian(),
@@ -118,6 +142,9 @@ class TodayViewModel(
                     isFloorComplete = summary.isFloorComplete,
                     timer = timer,
                     isLoading = false,
+                    today = todayDate,
+                    hasTasksForDay = summary.allTasksForDay.isNotEmpty(),
+                    weekStrip = weekStrip,
                 )
             }
         }.onEach { next ->
@@ -133,6 +160,7 @@ class TodayViewModel(
         when (intent) {
             is TodayIntent.ShiftDay -> selectedDate.value = selectedDate.value.plusDays(intent.deltaDays)
             TodayIntent.JumpToToday -> selectedDate.value = todayFlow.value
+            is TodayIntent.SelectDate -> selectedDate.value = intent.date
             TodayIntent.ToggleFloorShield -> floorShield.value = !floorShield.value
             TodayIntent.ToggleShowCompleted -> showCompleted.value = !showCompleted.value
             is TodayIntent.ToggleTask -> launchGuarded(
@@ -203,3 +231,6 @@ internal fun effectiveTaskDate(
     plannedDate: String,
     overrides: Map<String, com.pulse.domain.model.DayOverride>,
 ): String = com.pulse.domain.engine.resolveEffectiveTaskDate(taskId, plannedDate, overrides)
+
+/** Saturday-first single-letter weekday labels. */
+private val PERSIAN_WEEKDAYS = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
