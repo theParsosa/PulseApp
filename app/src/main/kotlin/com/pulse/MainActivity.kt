@@ -132,6 +132,11 @@ private fun PulseRoot(
     }
 
     var dockVisible by remember { mutableStateOf(true) }
+    // B4: never strand the user without navigation — a new page (which may be too
+    // short to scroll) or a closed overlay always brings the dock back.
+    LaunchedEffect(pagerState.currentPage, overlay) {
+        dockVisible = true
+    }
     val hideOnScroll = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -164,6 +169,8 @@ private fun PulseRoot(
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
+                // B5: horizontal swipes belong to content (SwipeRow); tabs switch via the dock only.
+                userScrollEnabled = false,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 when (page) {
