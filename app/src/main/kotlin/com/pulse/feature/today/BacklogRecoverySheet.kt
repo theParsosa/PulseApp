@@ -197,7 +197,7 @@ private fun BacklogTaskCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${rec.task.subject.toPersianSubject().bidiIsolate()} · روز ${rec.task.dayNumber.toPersianDigits()} · ${rec.task.minutes.toPersianDurationCompact()}",
+                        text = "${rec.task.subject.toPersianSubject().bidiIsolate()} · روز ${rec.task.dayNumber.toPersianDigits()} (${rec.task.minutes.toPersianDurationCompact()})",
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
