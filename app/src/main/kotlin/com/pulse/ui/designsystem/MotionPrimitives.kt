@@ -4,8 +4,11 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,9 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -35,12 +38,26 @@ object PulseHaptics {
     }
 }
 
+/**
+ * Clickable with a springy press-scale and a tap haptic.
+ *
+ * Built on [clickable] so it:
+ *  - exposes click semantics ([Role.Button] by default) to TalkBack / switch access,
+ *  - only reports "pressed" after the tap timeout inside scrollable parents, so
+ *    scrolling a list no longer scales rows or buzzes the haptic,
+ *  - fires the haptic on a confirmed click, not on every touch-down.
+ *
+ * Do NOT stack this on a Material `Button`/`Card(onClick)` — those are already clickable.
+ */
 fun Modifier.springClick(
     enabled: Boolean = true,
+    role: Role? = Role.Button,
+    onClickLabel: String? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val view = LocalView.current
-    var pressed by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.94f else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -52,20 +69,15 @@ fun Modifier.springClick(
             scaleX = scale
             scaleY = scale
         }
-        .pointerInput(enabled) {
-            if (!enabled) return@pointerInput
-            detectTapGestures(
-                onPress = {
-                    pressed = true
-                    PulseHaptics.tap(view)
-                    try {
-                        awaitRelease()
-                    } finally {
-                        pressed = false
-                    }
-                },
-                onTap = { onClick() },
-            )
+        .clickable(
+            interactionSource = interactionSource,
+            indication = ripple(),
+            enabled = enabled,
+            onClickLabel = onClickLabel,
+            role = role,
+        ) {
+            PulseHaptics.tap(view)
+            onClick()
         }
 }
 

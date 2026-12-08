@@ -108,7 +108,6 @@ fun ErrorsRoute(
                 }
                 Button(
                     onClick = { viewModel.onIntent(ErrorsIntent.OpenCapture(true)) },
-                    modifier = Modifier.springClick { viewModel.onIntent(ErrorsIntent.OpenCapture(true)) },
                 ) {
                     Icon(Icons.Rounded.AddAPhoto, contentDescription = null)
                     Text(" ثبت خطا")

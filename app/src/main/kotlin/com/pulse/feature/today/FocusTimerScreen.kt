@@ -35,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.ui.designsystem.RollingCounter
-import com.pulse.ui.designsystem.springClick
 
 @Composable
 fun FocusTimerScreen(
@@ -108,7 +107,6 @@ fun FocusTimerScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FilledTonalButton(
                     onClick = { viewModel.onIntent(TodayIntent.TogglePauseTimer) },
-                    modifier = Modifier.springClick { viewModel.onIntent(TodayIntent.TogglePauseTimer) },
                 ) {
                     Icon(if (timer.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = null)
                     Text(if (timer.isPaused) " ادامه" else " توقف")
@@ -116,7 +114,6 @@ fun FocusTimerScreen(
 
                 FilledTonalButton(
                     onClick = { viewModel.onIntent(TodayIntent.Add5MinTimer) },
-                    modifier = Modifier.springClick { viewModel.onIntent(TodayIntent.Add5MinTimer) },
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null)
                     Text(" ۵ دقیقه")
@@ -124,10 +121,6 @@ fun FocusTimerScreen(
 
                 Button(
                     onClick = {
-                        viewModel.onIntent(TodayIntent.FinishTimer)
-                        onBack()
-                    },
-                    modifier = Modifier.springClick {
                         viewModel.onIntent(TodayIntent.FinishTimer)
                         onBack()
                     },
