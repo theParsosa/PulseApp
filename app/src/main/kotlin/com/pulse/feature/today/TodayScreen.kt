@@ -94,6 +94,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -369,7 +370,12 @@ fun TodayScreen(
                         onClick = { onIntent(TodayIntent.ToggleShowCompleted) },
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                role = Role.Button
+                                stateDescription = if (state.showCompleted) "باز" else "بسته"
+                            },
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -508,11 +514,15 @@ private fun TodayHeroCard(
                     modifier = Modifier.size(50.dp),
                 ) {
                     if (state.timer.isRunning) {
-                        CircularWavyProgressIndicator(modifier = Modifier.size(28.dp))
+                        CircularWavyProgressIndicator(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .semantics { contentDescription = "تایمر در حال اجرا" },
+                        )
                     } else {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
+                            contentDescription = if (state.isFloorComplete) "کف روزانه کامل شد" else null,
                             modifier = Modifier.size(24.dp),
                         )
                     }
