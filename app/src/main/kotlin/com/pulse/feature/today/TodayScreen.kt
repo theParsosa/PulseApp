@@ -1,5 +1,16 @@
 package com.pulse.feature.today
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.runtime.produceState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material.icons.rounded.SyncProblem
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudDone
+import com.pulse.data.sync.SyncStatus
+import com.pulse.data.sync.SyncPhase
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -681,9 +692,11 @@ private fun TodayHeaderRow(
                 label = { Text("امروز") },
             )
         }
-        IconButton(onClick = { onIntent(TodayIntent.SyncNow) }) {
-            Icon(Icons.Rounded.Sync, contentDescription = "همگام‌سازی")
-        }
+        SyncStatusChip(
+            status = state.sync,
+            onSync = { onIntent(TodayIntent.SyncNow) },
+            onOpenSettings = onOpenSettings,
+        )
         IconButton(onClick = onOpenSettings) {
             Icon(Icons.Rounded.Settings, contentDescription = "تنظیمات")
         }
@@ -772,5 +785,68 @@ private fun WeekDayCell(
                 .clip(CircleShape)
                 .background(dot)
         )
+    }
+}
+
+/** G6: idle / syncing / synced Xm ago / error, tappable to retry (or to log in). */
+@Composable
+private fun SyncStatusChip(
+    status: SyncStatus,
+    onSync: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val now by produceState(System.currentTimeMillis(), status.lastSyncAt) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(30_000L)
+        }
+    }
+    val phase = status.phase
+    val ago = if (status.lastSyncAt > 0L) relativeSyncLabel(status.lastSyncAt, now) else null
+    val (label, desc) = when {
+        !status.isLoggedIn ->
+            "آفلاین" to "به سرور متصل نیست؛ برای ورود به تنظیمات برو"
+        phase is SyncPhase.Syncing ->
+            "همگام‌سازی…" to "در حال همگام‌سازی"
+        phase is SyncPhase.Failed ->
+            "خطا" to "همگام‌سازی ناموفق بود؛ برای تلاش دوباره بزن"
+        ago != null ->
+            ago to "آخرین همگام‌سازی: $ago؛ برای همگام‌سازی دوباره بزن"
+        else ->
+            "همگام‌سازی" to "هنوز همگام‌سازی نشده؛ برای همگام‌سازی بزن"
+    }
+    val iconMod = Modifier.size(AssistChipDefaults.IconSize)
+    AssistChip(
+        onClick = if (status.isLoggedIn) onSync else onOpenSettings,
+        enabled = phase !is SyncPhase.Syncing,
+        label = { Text(label, maxLines = 1) },
+        leadingIcon = {
+            when {
+                !status.isLoggedIn -> Icon(Icons.Rounded.CloudOff, contentDescription = null, modifier = iconMod)
+                phase is SyncPhase.Syncing -> CircularProgressIndicator(modifier = iconMod, strokeWidth = 2.dp)
+                phase is SyncPhase.Failed -> Icon(
+                    Icons.Rounded.SyncProblem,
+                    contentDescription = null,
+                    modifier = iconMod,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+                ago != null -> Icon(Icons.Rounded.CloudDone, contentDescription = null, modifier = iconMod)
+                else -> Icon(Icons.Rounded.Sync, contentDescription = null, modifier = iconMod)
+            }
+        },
+        modifier = Modifier.semantics {
+            contentDescription = desc
+            liveRegion = LiveRegionMode.Polite
+        },
+    )
+}
+
+private fun relativeSyncLabel(atMs: Long, nowMs: Long): String {
+    val mins = (nowMs - atMs).coerceAtLeast(0L) / 60_000L
+    return when {
+        mins < 1L -> "همین الان"
+        mins < 60L -> "${mins.toInt().toPersianDigits()} دقیقه پیش"
+        mins < 24L * 60L -> "${(mins / 60L).toInt().toPersianDigits()} ساعت پیش"
+        else -> "${(mins / (24L * 60L)).toInt().toPersianDigits()} روز پیش"
     }
 }

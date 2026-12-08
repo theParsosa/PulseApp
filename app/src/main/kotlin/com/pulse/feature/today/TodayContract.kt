@@ -34,6 +34,7 @@ data class TodayUiState(
     /** Whether the selected day has any planned/moved tasks at all (rest day vs. all done). */
     val hasTasksForDay: Boolean = false,
     val weekStrip: List<WeekDayChip> = emptyList(),
+    val sync: com.pulse.data.sync.SyncStatus = com.pulse.data.sync.SyncStatus(),
 ) {
     val isToday: Boolean get() = selectedDate == today
     val progressFraction: Float

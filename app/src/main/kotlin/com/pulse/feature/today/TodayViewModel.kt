@@ -55,6 +55,7 @@ class TodayViewModel(
             showCompleted,
             FocusTimerService.timerState,
             todayFlow,
+            repository.syncStatus,
         ) { arr ->
             val date = arr[0] as LocalDate
             val manifest = arr[1] as com.pulse.domain.model.PlanManifest?
@@ -66,9 +67,10 @@ class TodayViewModel(
             val showDone = arr[5] as Boolean
             val timer = arr[6] as com.pulse.system.TimerServiceState
             val todayDate = arr[7] as LocalDate
+            val sync = arr[8] as com.pulse.data.sync.SyncStatus
 
             if (manifest == null) {
-                TodayUiState(selectedDate = date, isLoading = true)
+                TodayUiState(selectedDate = date, isLoading = true, sync = sync)
             } else {
                 val summary = DailyPlanEngine.computeDayView(date, manifest, progress, overrides, shield)
                 val phaseTitle = manifest.phases.firstOrNull { it.id == summary.planDay?.phaseId }?.title.orEmpty()
@@ -145,6 +147,7 @@ class TodayViewModel(
                     today = todayDate,
                     hasTasksForDay = summary.allTasksForDay.isNotEmpty(),
                     weekStrip = weekStrip,
+                    sync = sync,
                 )
             }
         }.onEach { next ->
@@ -217,7 +220,6 @@ class TodayViewModel(
                 onError = { launchGuarded { emitEffect(TodayEffect.ShowError(it)) } }
             ) {
                 repository.syncNow()
-                emitEffect(TodayEffect.ShowMessage("همگام‌سازی انجام شد"))
             }
         }
     }

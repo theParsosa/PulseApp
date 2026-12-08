@@ -1,5 +1,6 @@
 package com.pulse.data.sync
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -217,7 +218,41 @@ class PulseRepository(
         return api.getMedofastStatus(s.workerBaseUrl, s.sessionCookie)
     }
 
+    private val syncPhase = MutableStateFlow<SyncPhase>(SyncPhase.Idle)
+    private val activeSyncs = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** G6: live sync state for the UI (phase + last successful sync + login). */
+    val syncStatus: Flow<SyncStatus> = combine(syncPhase, prefs.settings) { phase, st ->
+        SyncStatus(
+            phase = phase,
+            lastSyncAt = normalizeEpochMs(st.lastSyncAt),
+            isLoggedIn = st.sessionCookie.isNotBlank(),
+        )
+    }
+
+    /** Single entry point for manual + WorkManager syncs; publishes [syncStatus]. */
     suspend fun syncNow() {
+        activeSyncs.incrementAndGet()
+        syncPhase.value = SyncPhase.Syncing
+        var failure: Throwable? = null
+        try {
+            syncNowInternal()
+        } catch (t: Throwable) {
+            failure = t
+            throw t
+        } finally {
+            val left = activeSyncs.decrementAndGet()
+            val f = failure
+            syncPhase.value = when {
+                f != null && f !is kotlin.coroutines.cancellation.CancellationException ->
+                    SyncPhase.Failed(f.message.orEmpty())
+                left > 0 -> SyncPhase.Syncing
+                else -> SyncPhase.Idle
+            }
+        }
+    }
+
+    private suspend fun syncNowInternal() {
         val s = prefs.settings.first()
         if (s.sessionCookie.isBlank()) return
 
