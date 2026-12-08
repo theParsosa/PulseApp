@@ -1,5 +1,7 @@
 package com.pulse.widget
 
+import androidx.glance.LocalContext
+import com.pulse.R
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,7 @@ class PulseSmallWidget : GlanceAppWidget(), KoinComponent {
 
 @Composable
 private fun SmallWidgetContent(completedMin: Int, totalMin: Int, daysToExam: Int) {
+    val context = LocalContext.current
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -69,17 +72,17 @@ private fun SmallWidgetContent(completedMin: Int, totalMin: Int, daysToExam: Int
             .clickable(actionStartActivity<MainActivity>()),
     ) {
         Text(
-            text = "پالس امروز",
+            text = context.getString(R.string.widget_today_title),
             style = TextStyle(fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onPrimaryContainer),
         )
         Spacer(GlanceModifier.height(6.dp))
         Text(
-            text = "${completedMin.toPersianDigits()} / ${totalMin.toPersianDigits()} دقیقه",
+            text = context.getString(R.string.widget_minutes_progress, completedMin.toPersianDigits(), totalMin.toPersianDigits()),
             style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer),
         )
         Spacer(GlanceModifier.height(4.dp))
         Text(
-            text = "${daysToExam.toPersianDigits()} روز تا پره",
+            text = context.getString(R.string.widget_days_to_exam, daysToExam.toPersianDigits()),
             style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer),
         )
     }
@@ -106,7 +109,7 @@ class PulseMediumWidget : GlanceAppWidget(), KoinComponent {
                         .padding(12.dp),
                 ) {
                     Text(
-                        text = "تسک‌های اول امروز",
+                        text = context.getString(R.string.widget_first_tasks),
                         style = TextStyle(fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onSurface),
                     )
                     Spacer(GlanceModifier.height(6.dp))
@@ -117,7 +120,7 @@ class PulseMediumWidget : GlanceAppWidget(), KoinComponent {
                             onCheckedChange = actionRunCallback<ToggleTaskWidgetAction>(
                                 actionParametersOf(TaskIdKey to task.id, DoneStateKey to !done)
                             ),
-                            text = "${task.title} (${task.minutes.toPersianDigits()}م)",
+                            text = context.getString(R.string.widget_task_item, task.title, task.minutes.toPersianDigits()),
                         )
                     }
                 }

@@ -94,6 +94,8 @@ Principles applied everywhere:
 
 ### Phase P2 — delight
 - [x] S14 Analytics visuals: study-vs-distraction bar, Medofast sparkline, subject bars. (G17)
-- [ ] S15 Strings extraction & a11y sweep. (G24)
+- [x] S15 Strings extraction & a11y sweep. (G24)
+  - Done: 23 system-surfaced strings (notifications, channels, quick tile, widgets, dock, Undo) moved to `strings.xml`; a11y sweep of all 20 `contentDescription = null` (17 decorative beside text labels, 3 fixed).
+  - Follow-up (low priority, single-locale): ~190 in-screen Compose literals remain; extract per screen with `stringResource` when a second locale is planned.
 
 Verification per step: `./gradlew :core:domain:test :app:testDebugUnitTest :app:assembleDebug --console=plain`

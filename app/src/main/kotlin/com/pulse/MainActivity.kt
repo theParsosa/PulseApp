@@ -1,5 +1,6 @@
 package com.pulse
 
+import androidx.compose.ui.res.stringResource
 import com.pulse.ui.designsystem.PulseMessage
 import androidx.compose.runtime.mutableStateListOf
 import android.os.Bundle
@@ -141,8 +142,9 @@ private fun PulseRoot(
             messages.remove(currentMessage)
         }
     }
+    val undoLabel = stringResource(R.string.action_undo)
     val postUndo: (String, () -> Unit) -> Unit = { text, undo ->
-        postMessage(PulseMessage(text, actionLabel = "بازگردانی", onAction = undo))
+        postMessage(PulseMessage(text, actionLabel = undoLabel, onAction = undo))
     }
 
     var dockVisible by remember { mutableStateOf(true) }
@@ -161,12 +163,18 @@ private fun PulseRoot(
         }
     }
 
-    val destinations = remember {
+    val dockLabels = listOf(
+        stringResource(R.string.tab_today),
+        stringResource(R.string.tab_plan),
+        stringResource(R.string.tab_errors),
+        stringResource(R.string.tab_analytics),
+    )
+    val destinations = remember(dockLabels) {
         listOf(
-            DockDestination("today", "امروز", Icons.Rounded.Today),
-            DockDestination("plan", "برنامه", Icons.Rounded.CalendarMonth),
-            DockDestination("errors", "خطاها", Icons.Rounded.ErrorOutline),
-            DockDestination("analytics", "آمار", Icons.Rounded.Analytics),
+            DockDestination("today", dockLabels[0], Icons.Rounded.Today),
+            DockDestination("plan", dockLabels[1], Icons.Rounded.CalendarMonth),
+            DockDestination("errors", dockLabels[2], Icons.Rounded.ErrorOutline),
+            DockDestination("analytics", dockLabels[3], Icons.Rounded.Analytics),
         )
     }
 

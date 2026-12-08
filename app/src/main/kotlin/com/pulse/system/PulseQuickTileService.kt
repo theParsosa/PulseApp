@@ -1,5 +1,6 @@
 package com.pulse.system
 
+import com.pulse.R
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.pulse.data.sync.PulseRepository
@@ -22,7 +23,7 @@ class PulseQuickTileService : TileService() {
         val active = FocusTimerService.timerState.value.isRunning
         qsTile?.apply {
             state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            label = if (active) "تایمر فعال" else "شروع پالس"
+            label = getString(if (active) R.string.tile_active else R.string.tile_start)
             updateTile()
         }
     }
@@ -48,13 +49,13 @@ class PulseQuickTileService : TileService() {
             FocusTimerService.start(
                 context = this@PulseQuickTileService,
                 taskId = nextFloor?.id,
-                title = nextFloor?.title ?: "مطالعه پومودورو",
+                title = nextFloor?.title ?: getString(R.string.tile_default_title),
                 subject = nextFloor?.subject ?: "Focus",
                 minutes = 25,
             )
             qsTile?.apply {
                 state = Tile.STATE_ACTIVE
-                label = "تایمر فعال"
+                label = getString(R.string.tile_active)
                 updateTile()
             }
         }

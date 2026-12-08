@@ -51,7 +51,7 @@ class FocusTimerService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 val taskId = intent.getIntExtra(EXTRA_TASK_ID, -1).takeIf { it >= 0 }
-                val title = intent.getStringExtra(EXTRA_TASK_TITLE) ?: "مطالعه تمرکزی"
+                val title = intent.getStringExtra(EXTRA_TASK_TITLE) ?: getString(R.string.focus_default_title)
                 val subject = intent.getStringExtra(EXTRA_SUBJECT) ?: "General"
                 val minutes = intent.getIntExtra(EXTRA_MINUTES, 25).coerceAtLeast(1)
                 startTimer(taskId, title, subject, minutes * 60)
@@ -173,13 +173,13 @@ class FocusTimerService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_pulse_notif)
             .setContentTitle(cur.taskTitle)
-            .setContentText(if (cur.isPaused) "متوقف شده" else cur.subject)
+            .setContentText(if (cur.isPaused) getString(R.string.focus_paused) else cur.subject)
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(0, if (cur.isPaused) "ادامه" else "توقف", pauseIntent)
-            .addAction(0, "+۵ دقیقه", plus5Intent)
-            .addAction(0, "انجام شد", doneIntent)
+            .addAction(0, getString(if (cur.isPaused) R.string.action_resume else R.string.action_pause), pauseIntent)
+            .addAction(0, getString(R.string.action_add_5_min), plus5Intent)
+            .addAction(0, getString(R.string.action_done), doneIntent)
 
         if (!cur.isPaused) {
             builder
@@ -204,7 +204,7 @@ class FocusTimerService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "تایمر تمرکز پالس", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, getString(R.string.channel_focus_timer), NotificationManager.IMPORTANCE_LOW)
             )
         }
     }

@@ -42,8 +42,8 @@ class ReminderWorker(
         val dueCount = repository.activeErrorCards.first().count { it.dueDate <= todayIso }
         if (dueCount > 0) {
             postNotification(
-                title = "مرور جعبه خطاها",
-                body = "امروز ${dueCount.toPersianDigits()} کارت SM-2 منتظر مرور است.",
+                title = applicationContext.getString(R.string.notif_review_title),
+                body = applicationContext.getString(R.string.notif_review_body, dueCount.toPersianDigits()),
             )
         }
         return Result.success()
@@ -53,7 +53,7 @@ class ReminderWorker(
         val nm = applicationContext.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "یادآورهای مطالعه پالس", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL_ID, applicationContext.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
         val pi = PendingIntent.getActivity(
