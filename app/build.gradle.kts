@@ -28,6 +28,12 @@ android {
                 "proguard-rules.pro"
             )
         }
+        create("preview") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {

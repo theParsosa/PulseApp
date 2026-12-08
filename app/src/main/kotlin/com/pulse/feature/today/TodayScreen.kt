@@ -95,6 +95,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -209,20 +210,20 @@ fun TodayScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Ambient pastel top glow (Orion-Store style)
-        Canvas(
+        // Ambient pastel top glow (cached across frames)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(280.dp),
-        ) {
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(glowColor.copy(alpha = 0.55f), glowColor.copy(alpha = 0f)),
-                    center = Offset(size.width * 0.25f, 0f),
-                    radius = size.width * 0.9f,
-                )
-            )
-        }
+                .height(280.dp)
+                .drawWithCache {
+                    val brush = Brush.radialGradient(
+                        colors = listOf(glowColor.copy(alpha = 0.55f), glowColor.copy(alpha = 0f)),
+                        center = Offset(size.width * 0.25f, 0f),
+                        radius = size.width * 0.9f,
+                    )
+                    onDrawBehind { drawRect(brush = brush) }
+                },
+        )
 
         LazyColumn(
             modifier = Modifier
@@ -560,6 +561,7 @@ private fun TodayHeroCard(
             LinearWavyProgressIndicator(
                 progress = { state.progressFraction },
                 modifier = Modifier.fillMaxWidth(),
+                waveSpeed = if (state.timer.isRunning) 10.dp else 0.dp,
             )
             Spacer(Modifier.height(10.dp))
 

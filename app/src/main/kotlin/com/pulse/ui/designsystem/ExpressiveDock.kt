@@ -76,9 +76,8 @@ fun ExpressiveDock(
             },
         shape = RoundedCornerShape(32.dp),
         color = scheme.surfaceContainerHigh,
-        tonalElevation = 4.dp,
-        shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.28f)),
+        tonalElevation = 6.dp,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
     ) {
         Row(
             modifier = Modifier
