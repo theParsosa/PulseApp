@@ -93,7 +93,7 @@ Principles applied everywhere:
 - [x] S13 Settings: theme mode segmented button, permission rows, password toggle. (G18, G19)
 
 ### Phase P2 — delight
-- [ ] S14 Analytics visuals: study-vs-distraction bar, Medofast sparkline, subject bars. (G17)
+- [x] S14 Analytics visuals: study-vs-distraction bar, Medofast sparkline, subject bars. (G17)
 - [ ] S15 Strings extraction & a11y sweep. (G24)
 
 Verification per step: `./gradlew :core:domain:test :app:testDebugUnitTest :app:assembleDebug --console=plain`
