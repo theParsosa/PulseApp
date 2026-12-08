@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pulse.domain.model.StudyTask
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianSubject
 import com.pulse.ui.designsystem.reveal
 import com.pulse.ui.designsystem.springClick
 import java.time.LocalDate
@@ -155,7 +156,7 @@ fun PlanRoute(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(task.title.bidiIsolate(), style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "${task.subject.bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه",
+                                "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

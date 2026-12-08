@@ -106,6 +106,7 @@ import com.pulse.domain.model.StudyTask
 import com.pulse.domain.model.StudyTier
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianSubject
 import com.pulse.ui.designsystem.MorphBlob
 import com.pulse.ui.designsystem.PulseHaptics
 import com.pulse.ui.designsystem.RollingCounter
@@ -424,7 +425,7 @@ fun TodayScreen(
             ) {
                 Text(task.title.bidiIsolate(), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "${task.subject.bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه",
+                    "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -582,7 +583,7 @@ private fun UpNextCard(
                 )
                 Text(task.title.bidiIsolate(), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "${task.subject.bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه",
+                    text = "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -663,7 +664,7 @@ private fun TaskRowCard(
                     ),
                 )
                 Text(
-                    text = "${task.subject.bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه · $tierLabel",
+                    text = "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه · $tierLabel",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

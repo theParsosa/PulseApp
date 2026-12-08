@@ -55,6 +55,7 @@ import com.pulse.domain.model.ErrorCard
 import com.pulse.domain.model.ReviewRating
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianSubject
 import com.pulse.system.ErrorAttachmentStore
 
 /**
@@ -127,7 +128,7 @@ internal fun ErrorReviewSession(
                     modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(card.subject.bidiIsolate(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(card.subject.toPersianSubject().bidiIsolate(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(card.question.bidiIsolate(), style = MaterialTheme.typography.headlineSmall)
                     AnimatedVisibility(visible = revealed) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

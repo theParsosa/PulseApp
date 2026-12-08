@@ -55,6 +55,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.pulse.domain.text.bidiIsolate
+import com.pulse.domain.text.toPersianSubject
 import com.pulse.system.ErrorAttachmentStore
 
 /**
@@ -122,7 +123,7 @@ internal fun ErrorCaptureSheet(
                     FilterChip(
                         selected = !customMode && subject == s,
                         onClick = { subject = s; customMode = false },
-                        label = { Text(s.bidiIsolate()) },
+                        label = { Text(s.toPersianSubject().bidiIsolate()) },
                     )
                 }
                 FilterChip(

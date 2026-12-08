@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianSubject
 import com.pulse.ui.designsystem.RollingCounter
 import com.pulse.ui.designsystem.reveal
 
@@ -223,7 +224,7 @@ fun AnalyticsRoute(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(subj.subject.bidiIsolate(), style = MaterialTheme.typography.titleMedium)
+                        Text(subj.subject.toPersianSubject().bidiIsolate(), style = MaterialTheme.typography.titleMedium)
                         Text(
                             "${subj.completedTasks.toPersianDigits()}/${subj.totalTasks.toPersianDigits()} (${(subj.progressFraction * 100).toInt().toPersianDigits()}٪)",
                             style = MaterialTheme.typography.labelLarge,

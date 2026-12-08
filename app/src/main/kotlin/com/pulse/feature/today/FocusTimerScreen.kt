@@ -61,6 +61,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianSubject
 import com.pulse.ui.designsystem.RollingCounter
 
 /** Shared-element key linking a Today play button to the focus ring. */
@@ -131,7 +132,7 @@ fun FocusTimerScreen(
             if (timer.subject.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = timer.subject.bidiIsolate(),
+                    text = timer.subject.toPersianSubject().bidiIsolate(),
                     style = MaterialTheme.typography.bodyLarge,
                     color = scheme.onSurfaceVariant,
                 )

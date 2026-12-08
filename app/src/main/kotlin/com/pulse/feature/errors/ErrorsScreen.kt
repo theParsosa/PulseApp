@@ -53,6 +53,7 @@ import com.pulse.domain.model.ErrorCard
 import com.pulse.domain.model.ReviewRating
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianSubject
 import com.pulse.system.ErrorAttachmentStore
 import com.pulse.ui.designsystem.RollingCounter
 import com.pulse.ui.designsystem.reveal
@@ -153,7 +154,7 @@ fun ErrorsRoute(
                     FilterChip(
                         selected = selectedSubject == subj,
                         onClick = { selectedSubject = if (selectedSubject == subj) null else subj },
-                        label = { Text(subj.bidiIsolate()) },
+                        label = { Text(subj.toPersianSubject().bidiIsolate()) },
                     )
                 }
             }
@@ -262,7 +263,7 @@ private fun FlipErrorCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(card.subject.bidiIsolate(), style = MaterialTheme.typography.labelLarge)
+                Text(card.subject.toPersianSubject().bidiIsolate(), style = MaterialTheme.typography.labelLarge)
                 Row {
                     IconButton(onClick = { flipped = !flipped }) {
                         Icon(Icons.Rounded.Flip, contentDescription = "برگرداندن کارت")
