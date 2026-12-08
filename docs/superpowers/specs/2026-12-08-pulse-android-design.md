@@ -34,13 +34,18 @@ Pulse Android is a **native, offline-first personal study companion** built excl
   - Bundled **Estedad** font family (`res/font/`) with weight variants driving expressive `*Emphasized` slots.
   - `CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl)` at app root; Jalali date formatting via `java.time.LocalDate` in local timezone.
   - `bidiIsolate()` helper wrapping Latin/medical runs with Unicode LRI/PDI markers (`\u2066...\u2069`) so hyphens, parentheses, and numbers never jump in mixed Persian/English task titles.
-- **Expressive Primitives (Orion-Store Patterns):**
+- **Expressive Primitives & Lightweight Micro-Transitions (Orion-Store + M3E Patterns):**
   - `MorphShape` / `MorphBlob` (`androidx.graphics.shapes.Morph` + `MaterialShapes`: `Gem`, `Sunny`, `Clover4Leaf`, `Cookie6Sided`, `Cookie12Sided`, `Circle`)
-  - `Modifier.springClick` (`fastSpatialSpec()`, `0.94f` press scale, haptic tick)
+  - `Modifier.springClick` (`fastSpatialSpec()`, `0.94f` press scale, haptic tick) on every interactive button, chip, and card
   - `Modifier.reveal(index)` (`index <= 8`, `45ms` stagger, `slowSpatialSpec()`, `rememberSaveable`)
   - `SwipeRow` (1:1 `graphicsLayer` drag with zero recomposition, `88.dp` trip threshold, `.35f` non-destructive rubber-band resistance)
-  - `ExpressiveDock` (`HorizontalFloatingToolbar` + `FilledIconToggleButton` + `toggleableShapes()` + `hideOnScroll`)
+  - `ExpressiveDock` (`HorizontalFloatingToolbar` + `FilledIconToggleButton` + `toggleableShapes()` + `hideOnScroll` + `NavIcon` dip-and-rebound scale)
   - `OrionMessage` (floating `RoundedCornerShape(28.dp)` snackbar cards with leading `MorphBlob`)
+  - **Rolling Digit Counters (`AnimatedContent`):** Vertical slide-and-fade digit transitions for daily progress percentage, remaining minutes, timer readout, and SM-2 `dueBadge`.
+  - **Fluid List & Shield Choreography (`animateItem()` + `animateContentSize`):** `LazyColumn` task rows animate reorder/completion/deferral smoothly via `Modifier.animateItem()`, and the **Floor-Only Shield** collapses/expands `Target`/`Stretch` groups using `defaultSpatialSpec()`.
+  - **Wavy Progress Indicators:** `LinearWavyProgressIndicator` on the HeroCard and subject progress cards; `CircularWavyProgressIndicator` on the active Focus Timer.
+  - **Haptic Choreography:** Distinct tactile feedback tiers — light tap on buttons, threshold tick at `88.dp` swipe commit, and celebratory double-pulse when `Floor` hits `100%`.
+  - **Zero-Lag Motion Budget (60/120fps Rule):** All scroll/drag/scale/alpha animations run strictly in the draw/graphics phase (`Modifier.graphicsLayer { ... }` with deferred state reads), avoiding layout-phase thrashing or unnecessary offscreen layers on scrolling lists.
 
 ---
 
