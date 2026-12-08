@@ -201,6 +201,7 @@ private fun PulseRoot(
                         viewModel = planVm,
                         onOpenSettings = { overlay = OverlayDest.Settings },
                         onShowMessage = { postMessage(PulseMessage(it)) },
+                        onShowUndo = postUndo,
                     )
                     2 -> ErrorsRoute(
                         viewModel = errorsVm,
