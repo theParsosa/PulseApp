@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.domain.text.toPersianSubject
+import com.pulse.domain.text.toPersianTaskTitle
 import com.pulse.ui.designsystem.RollingCounter
 
 /** Shared-element key linking a Today play button to the focus ring. */
@@ -123,7 +124,7 @@ fun FocusTimerScreen(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = timer.taskTitle.ifBlank { "جلسه مطالعه" }.bidiIsolate(),
+                text = timer.taskTitle.ifBlank { "جلسه مطالعه" }.toPersianTaskTitle().bidiIsolate(),
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
                 maxLines = 2,

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.pulse.domain.date.JalaliCalendar
 import com.pulse.domain.engine.BurnupPoint
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianDuration
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -53,7 +54,7 @@ fun BurnupChart(
             if (focusPoint != null) {
                 val dateFa = JalaliCalendar.formatShort(LocalDate.parse(focusPoint.localDate))
                 Text(
-                    text = "روز ${focusPoint.dayNumber.toPersianDigits()} ($dateFa) · انجام‌شده ${focusPoint.completedCumulativeMinutes.toPersianDigits()} از ${focusPoint.plannedCumulativeMinutes.toPersianDigits()} دقیقه",
+                    text = "روز ${focusPoint.dayNumber.toPersianDigits()} ($dateFa) · انجام‌شده ${focusPoint.completedCumulativeMinutes.toPersianDuration()} از ${focusPoint.plannedCumulativeMinutes.toPersianDuration()}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

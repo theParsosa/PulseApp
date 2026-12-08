@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.pulse.domain.model.DistractionAppStat
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianDuration
 import java.util.Locale
 
 /** 72.5 -> "۷۲٫۵", 80.0 -> "۸۰". */
@@ -53,7 +54,7 @@ internal fun StudyVsDistractionBar(
     val studyColor = MaterialTheme.colorScheme.primary
     val distractionColor = MaterialTheme.colorScheme.error
     val total = studyMinutes + distractionMinutes
-    val summary = "مطالعه ${studyMinutes.toPersianDigits()} دقیقه، حواس‌پرتی ${distractionMinutes.toPersianDigits()} دقیقه"
+    val summary = "مطالعه ${studyMinutes.toPersianDuration()}، حواس‌پرتی ${distractionMinutes.toPersianDuration()}"
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -76,8 +77,8 @@ internal fun StudyVsDistractionBar(
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            LegendItem(color = studyColor, text = "مطالعه: ${studyMinutes.toPersianDigits()} دقیقه")
-            LegendItem(color = distractionColor, text = "حواس‌پرتی: ${distractionMinutes.toPersianDigits()} دقیقه")
+            LegendItem(color = studyColor, text = "مطالعه: ${studyMinutes.toPersianDuration()}")
+            LegendItem(color = distractionColor, text = "حواس‌پرتی: ${distractionMinutes.toPersianDuration()}")
         }
         Text(
             text = if (total > 0) {
@@ -105,7 +106,7 @@ internal fun AppUsageBars(apps: List<DistractionAppStat>, modifier: Modifier = M
     val max = (apps.maxOfOrNull { it.foregroundMinutes } ?: 0).coerceAtLeast(1)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         apps.sortedByDescending { it.foregroundMinutes }.forEach { app ->
-            val minutes = "${app.foregroundMinutes.toPersianDigits()} دقیقه"
+            val minutes = app.foregroundMinutes.toPersianDuration()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

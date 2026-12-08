@@ -106,7 +106,11 @@ import com.pulse.domain.model.StudyTask
 import com.pulse.domain.model.StudyTier
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianDuration
+import com.pulse.domain.text.toPersianDurationCompact
+import com.pulse.domain.text.toPersianPhaseTitle
 import com.pulse.domain.text.toPersianSubject
+import com.pulse.domain.text.toPersianTaskTitle
 import com.pulse.ui.designsystem.MorphBlob
 import com.pulse.ui.designsystem.PulseHaptics
 import com.pulse.ui.designsystem.RollingCounter
@@ -186,6 +190,7 @@ fun TodayScreen(
     onOpenSettings: () -> Unit,
 ) {
     var sheetTask by remember { mutableStateOf<StudyTask?>(null) }
+    var showBacklogSheet by remember { mutableStateOf(false) }
     // G10: which play button launched the timer, so only that one morphs into the ring.
     var focusOrigin by rememberSaveable { mutableStateOf(FOCUS_FROM_ROW) }
 
@@ -239,7 +244,9 @@ fun TodayScreen(
 
             if (state.backlogTasks.isNotEmpty()) {
                 item(key = "backlog") {
+                    val backlogMins = remember(state.backlogTasks) { state.backlogTasks.sumOf { it.minutes } }
                     Surface(
+                        onClick = { showBacklogSheet = true },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(22.dp),
                         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
@@ -249,13 +256,19 @@ fun TodayScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = "${state.backlogTasks.size.toPersianDigits()} تسک باقی‌مانده از روزهای قبل",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = { onIntent(TodayIntent.PullBacklogToToday) }) {
-                                Text("انتقال به امروز")
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${state.backlogTasks.size.toPersianDigits()} تسک باقی‌مانده از روزهای قبل (${backlogMins.toPersianDuration()})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = "توزیع هوشمند روی بافرها یا تصمیم‌گیری برای هر تسک",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
+                                )
+                            }
+                            TextButton(onClick = { showBacklogSheet = true }) {
+                                Text("مدیریت هوشمند")
                             }
                         }
                     }
@@ -415,6 +428,21 @@ fun TodayScreen(
         }
     }
 
+    if (showBacklogSheet && state.backlogRecommendations.isNotEmpty()) {
+        BacklogRecoverySheet(
+            recommendations = state.backlogRecommendations,
+            candidateDays = state.backlogCandidateDays,
+            today = state.today,
+            onDismiss = { showBacklogSheet = false },
+            onApply = { decisions ->
+                showBacklogSheet = false
+                if (decisions.isNotEmpty()) {
+                    onIntent(TodayIntent.ApplyBacklogDecisions(decisions))
+                }
+            },
+        )
+    }
+
     sheetTask?.let { task ->
         ModalBottomSheet(onDismissRequest = { sheetTask = null }) {
             Column(
@@ -423,9 +451,9 @@ fun TodayScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(task.title.bidiIsolate(), style = MaterialTheme.typography.titleLarge)
+                Text(task.title.toPersianTaskTitle().bidiIsolate(), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه",
+                    "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDuration()}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -495,7 +523,7 @@ private fun TodayHeroCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     RollingCounter(
-                        text = "${state.completedMinutes.toPersianDigits()} از ${state.totalMinutes.toPersianDigits()} دقیقه",
+                        text = "${state.completedMinutes.toPersianDuration()} از ${state.totalMinutes.toPersianDuration()}",
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     state.nextExamCountdown?.let { cd ->
@@ -543,7 +571,7 @@ private fun TodayHeroCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "کف: ${state.completedFloorMinutes.toPersianDigits()}/${state.totalFloorMinutes.toPersianDigits()} دقیقه",
+                    text = "کف: ${state.completedFloorMinutes.toPersianDurationCompact()} / ${state.totalFloorMinutes.toPersianDurationCompact()}",
                     style = MaterialTheme.typography.labelLarge,
                 )
                 FilterChip(
@@ -581,9 +609,9 @@ private fun UpNextCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Text(task.title.bidiIsolate(), style = MaterialTheme.typography.titleMedium)
+                Text(task.title.toPersianTaskTitle().bidiIsolate(), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه",
+                    text = "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDuration()}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -658,13 +686,13 @@ private fun TaskRowCard(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = task.title.bidiIsolate(),
+                    text = task.title.toPersianTaskTitle().bidiIsolate(),
                     style = MaterialTheme.typography.titleMedium.copy(
                         textDecoration = if (completed) TextDecoration.LineThrough else TextDecoration.None,
                     ),
                 )
                 Text(
-                    text = "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه · $tierLabel",
+                    text = "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDuration()} · $tierLabel",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -710,7 +738,7 @@ private fun TodayHeaderRow(
                 state.dayNumber?.let { append("روز ${it.toPersianDigits()}") }
                 if (state.phaseTitle.isNotBlank()) {
                     if (isNotEmpty()) append(" · ")
-                    append(state.phaseTitle.toPersianDigits().bidiIsolate())
+                    append(state.phaseTitle.toPersianPhaseTitle().toPersianDigits().bidiIsolate())
                 }
             }
             if (sub.isNotBlank()) {

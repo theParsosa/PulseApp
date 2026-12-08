@@ -1,6 +1,7 @@
 package com.pulse.feature.today
 
 import com.pulse.domain.date.JalaliCalendar
+import com.pulse.domain.engine.BacklogRecommendation
 import com.pulse.domain.model.AppError
 import com.pulse.domain.model.PlanDay
 import com.pulse.domain.model.StudyTask
@@ -20,6 +21,8 @@ data class TodayUiState(
     val tasks: List<StudyTask> = emptyList(),
     val upNextTask: StudyTask? = null,
     val backlogTasks: List<StudyTask> = emptyList(),
+    val backlogRecommendations: List<BacklogRecommendation> = emptyList(),
+    val backlogCandidateDays: List<PlanDay> = emptyList(),
     val allDays: List<PlanDay> = emptyList(),
     val progressMap: Map<Int, TaskProgress> = emptyMap(),
     val completedMinutes: Int = 0,
@@ -52,6 +55,11 @@ sealed interface TodayIntent {
     data class ToggleTask(val taskId: Int, val completed: Boolean) : TodayIntent
     data class MoveTaskToDate(val task: StudyTask, val targetDate: String) : TodayIntent
     data object PullBacklogToToday : TodayIntent
+    data class ApplyBacklogDecisions(val decisions: List<BacklogDecision>) : TodayIntent
+    data class UndoBacklogDecisions(
+        val moves: List<Pair<String, Int>>,
+        val completedTaskIds: List<Int>,
+    ) : TodayIntent
     data class StartFocus(val task: StudyTask, val customMinutes: Int? = null) : TodayIntent
     data object TogglePauseTimer : TodayIntent
     data object Add5MinTimer : TodayIntent
@@ -65,6 +73,18 @@ sealed interface TodayEffect {
     data class ShowMessage(val text: String) : TodayEffect
     data class ShowUndo(val text: String, val undo: TodayIntent) : TodayEffect
     data class ShowError(val error: AppError) : TodayEffect
+}
+
+/** Per-task user decision inside the Smart Backlog Recovery sheet. */
+sealed interface BacklogDecision {
+    val task: StudyTask
+    data class Move(
+        override val task: StudyTask,
+        val sourceDate: String,
+        val targetDate: String,
+    ) : BacklogDecision
+
+    data class MarkDone(override val task: StudyTask) : BacklogDecision
 }
 
 /** One cell of the Saturday-first week strip. */

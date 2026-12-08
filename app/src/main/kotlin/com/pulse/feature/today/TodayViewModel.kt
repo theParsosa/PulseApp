@@ -9,6 +9,7 @@ import com.pulse.core.mvi.BaseViewModel
 import com.pulse.data.sync.PulseRepository
 import com.pulse.domain.date.JalaliCalendar
 import com.pulse.domain.engine.DailyPlanEngine
+import com.pulse.domain.engine.SmartBacklogPlanner
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.system.FocusTimerService
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +90,15 @@ class TodayViewModel(
                             progress[task.id]?.completed != true
                     }
                 }
+                val backlogRecs = if (backlog.isEmpty()) {
+                    emptyList()
+                } else {
+                    SmartBacklogPlanner.plan(backlog, todayDate, manifest, progress, overrides)
+                }
+                val maxCandIso = todayDate.plusDays(BACKLOG_LOOKBACK_DAYS).toString()
+                val backlogCandDays = manifest.days
+                    .filter { it.localDate in todayIso..maxCandIso && !it.isExamDay }
+                    .sortedBy { it.localDate }
                 val nextExam = manifest.exams
                     .mapNotNull { ex ->
                         val d = ChronoUnit.DAYS.between(date, LocalDate.parse(ex.localDate))
@@ -135,6 +145,8 @@ class TodayViewModel(
                     tasks = summary.visibleTasks,
                     upNextTask = upNext,
                     backlogTasks = backlog,
+                    backlogRecommendations = backlogRecs,
+                    backlogCandidateDays = backlogCandDays,
                     allDays = manifest.days,
                     progressMap = progress,
                     completedMinutes = summary.completedMinutes,
@@ -202,6 +214,37 @@ class TodayViewModel(
             }
             is TodayIntent.UndoMoves -> launchGuarded {
                 for ((src, taskId) in intent.moves) repository.undoMoveTask(src, taskId)
+            }
+            is TodayIntent.ApplyBacklogDecisions -> launchGuarded {
+                val moves = mutableListOf<Pair<String, Int>>()
+                val doneIds = mutableListOf<Int>()
+                for (decision in intent.decisions) {
+                    when (decision) {
+                        is BacklogDecision.Move -> {
+                            if (decision.sourceDate != decision.targetDate) {
+                                repository.moveTaskToDate(decision.sourceDate, decision.task.id, decision.targetDate)
+                                moves += decision.sourceDate to decision.task.id
+                            }
+                        }
+                        is BacklogDecision.MarkDone -> {
+                            repository.toggleTaskDone(decision.task.id, true, decision.task.minutes)
+                            doneIds += decision.task.id
+                        }
+                    }
+                }
+                val count = moves.size + doneIds.size
+                if (count > 0) {
+                    emitEffect(
+                        TodayEffect.ShowUndo(
+                            "${count.toPersianDigits()} تسک تنظیم شد",
+                            TodayIntent.UndoBacklogDecisions(moves, doneIds),
+                        ),
+                    )
+                }
+            }
+            is TodayIntent.UndoBacklogDecisions -> launchGuarded {
+                for ((src, taskId) in intent.moves) repository.undoMoveTask(src, taskId)
+                for (taskId in intent.completedTaskIds) repository.toggleTaskDone(taskId, false, 0)
             }
             is TodayIntent.StartFocus -> launchGuarded {
                 FocusTimerService.start(

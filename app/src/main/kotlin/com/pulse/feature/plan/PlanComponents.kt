@@ -50,6 +50,9 @@ import com.pulse.domain.model.PlanDay
 import com.pulse.domain.model.StudyTask
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianDuration
+import com.pulse.domain.text.toPersianDurationCompact
+import com.pulse.domain.text.toPersianTaskTitle
 import java.time.LocalDate
 
 /** G11: timeline chip with completion bar, done/overload marker and exam star. */
@@ -63,7 +66,7 @@ internal fun PlanDayChip(day: PlanDay, load: DayLoad?, selected: Boolean, isToda
         if (isToday) append("، امروز")
         if (day.isExamDay) append("، روز آزمون")
         if (load != null && load.plannedMinutes > 0) {
-            append("، ${load.completedMinutes.toPersianDigits()} از ${load.plannedMinutes.toPersianDigits()} دقیقه انجام شده")
+            append("، ${load.completedMinutes.toPersianDuration()} از ${load.plannedMinutes.toPersianDuration()} انجام شده")
         }
         if (overloaded) append("، بیش از ظرفیت")
     }
@@ -123,7 +126,7 @@ internal fun CapStepperCard(capMinutes: Int, loadMinutes: Int, completedMinutes:
                 Column(Modifier.weight(1f)) {
                     Text("ظرفیت روز", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "بار: ${loadMinutes.toPersianDigits()} د · انجام‌شده: ${completedMinutes.toPersianDigits()} د",
+                        "بار: ${loadMinutes.toPersianDurationCompact()} · انجام‌شده: ${completedMinutes.toPersianDurationCompact()}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
                     )
@@ -133,14 +136,14 @@ internal fun CapStepperCard(capMinutes: Int, loadMinutes: Int, completedMinutes:
                     enabled = capMinutes > 0,
                 ) { Icon(Icons.Rounded.Remove, contentDescription = "کاهش ظرفیت ۱۵ دقیقه") }
                 Text(
-                    text = "${capMinutes.toPersianDigits()} د",
+                    text = capMinutes.toPersianDurationCompact(),
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .widthIn(min = 64.dp)
                         .semantics {
                             liveRegion = LiveRegionMode.Polite
-                            contentDescription = "ظرفیت ${capMinutes.toPersianDigits()} دقیقه"
+                            contentDescription = "ظرفیت ${capMinutes.toPersianDuration()}"
                         },
                 )
                 FilledTonalIconButton(
@@ -166,7 +169,7 @@ internal fun CapStepperCard(capMinutes: Int, loadMinutes: Int, completedMinutes:
                     ) {
                         Icon(Icons.Rounded.Warning, contentDescription = null)
                         Text(
-                            "${over.coerceAtLeast(0).toPersianDigits()} دقیقه بیش از ظرفیت؛ ظرفیت را بالا ببرید یا تسکی را جابه‌جا کنید.",
+                            "${over.coerceAtLeast(0).toPersianDuration()} بیش از ظرفیت؛ ظرفیت را بالا ببرید یا تسکی را جابه‌جا کنید.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -200,7 +203,7 @@ internal fun MoveTaskSheet(
         ) {
             Text("انتقال تسک به روز دیگر", style = MaterialTheme.typography.titleLarge)
             Text(
-                "${task.title.bidiIsolate()} · ${task.minutes.toPersianDigits()} دقیقه",
+                "${task.title.toPersianTaskTitle().bidiIsolate()} · ${task.minutes.toPersianDuration()}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -241,7 +244,7 @@ private fun MoveTargetCell(date: LocalDate, day: PlanDay, loadAfter: Int, cap: I
     val over = loadAfter > cap
     val desc = "${JalaliCalendar.formatShort(date)}، روز ${day.dayNumber.toPersianDigits()}" +
         (if (isToday) "، امروز" else "") +
-        "، بار پس از انتقال ${loadAfter.toPersianDigits()} از ${cap.toPersianDigits()} دقیقه" +
+        "، بار پس از انتقال ${loadAfter.toPersianDuration()} از ${cap.toPersianDuration()}" +
         (if (over) "، بیش از ظرفیت" else "")
     Surface(
         onClick = onClick,

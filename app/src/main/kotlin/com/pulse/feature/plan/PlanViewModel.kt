@@ -15,6 +15,7 @@ import com.pulse.domain.model.PlanManifest
 import com.pulse.domain.model.StudyTask
 import com.pulse.domain.model.TaskProgress
 import com.pulse.domain.text.bidiIsolate
+import com.pulse.domain.text.toPersianTaskTitle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
@@ -101,7 +102,7 @@ class PlanViewModel(
                 val target = JalaliCalendar.formatShort(LocalDate.parse(intent.targetDate))
                 emitEffect(
                     PlanEffect.ShowUndo(
-                        text = "«${intent.task.title.bidiIsolate()}» به $target منتقل شد",
+                        text = "«${intent.task.title.toPersianTaskTitle().bidiIsolate()}» به $target منتقل شد",
                         sourceDate = intent.sourceDate,
                         taskId = intent.task.id,
                     )
