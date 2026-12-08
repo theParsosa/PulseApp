@@ -161,7 +161,7 @@ fun FocusTimerScreen(
                         modifier = Modifier.fillMaxSize(),
                         stroke = ringStroke,
                         trackStroke = ringStroke,
-                        wavelength = 64.dp,
+                        wavelength = 38.dp,
                         waveSpeed = if (timer.isPaused) 0.dp else 16.dp,
                     )
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
