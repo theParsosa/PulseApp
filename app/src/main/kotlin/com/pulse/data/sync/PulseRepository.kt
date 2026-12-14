@@ -83,9 +83,10 @@ class PulseRepository(
         userDao.observeActiveMockResults().map { list -> list.map { it.toDomain() } }
 
     suspend fun ensureSeededFromAssets() {
-        if (planDao.getMeta() != null) return
         val raw = context.assets.open("initial_plan.json").bufferedReader().use { it.readText() }
         val manifest = json.decodeFromString<PlanManifest>(raw)
+        val existing = planDao.getMeta()
+        if (existing != null && existing.version >= manifest.version) return
         planDao.replacePlanAtomically(manifest)
         onWidgetRefresh(context)
     }
