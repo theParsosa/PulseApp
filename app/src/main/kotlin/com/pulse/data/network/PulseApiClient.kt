@@ -68,7 +68,8 @@ class PulseApiClient(engine: HttpClientEngine) {
     }
 
     suspend fun login(baseUrl: String, password: String): String? {
-        val response: HttpResponse = client.post("$baseUrl/api/auth/login") {
+        val cleanUrl = normalizeUrl(baseUrl)
+        val response: HttpResponse = client.post("$cleanUrl/api/auth/login") {
             contentType(ContentType.Application.Json)
             setBody(buildJsonObject { put("password", kotlinx.serialization.json.JsonPrimitive(password)) })
         }
@@ -78,28 +79,42 @@ class PulseApiClient(engine: HttpClientEngine) {
     }
 
     suspend fun getPlan(baseUrl: String, cookie: String): PlanManifest? {
-        val response = client.get("$baseUrl/api/plan") {
+        val cleanUrl = normalizeUrl(baseUrl)
+        val response = client.get("$cleanUrl/api/plan") {
             header(HttpHeaders.Cookie, cookie)
         }
         if (response.status != HttpStatusCode.OK) return null
-        val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
-        val planEl = root["plan"] ?: return null
-        if (planEl.toString() == "null") return null
-        return json.decodeFromJsonElement<PlanManifest>(planEl)
+        if (response.contentType()?.match(ContentType.Application.Json) != true) return null
+        val text = response.bodyAsText().trimStart()
+        if (!text.startsWith("{")) return null
+        return runCatching {
+            val root = json.parseToJsonElement(text).jsonObject
+            val planEl = root["plan"] ?: return null
+            if (planEl.toString() == "null") return null
+            json.decodeFromJsonElement<PlanManifest>(planEl)
+        }.getOrNull()
     }
 
     suspend fun getState(baseUrl: String, cookie: String): StateGetResult? {
-        val response = client.get("$baseUrl/api/state") {
+        val cleanUrl = normalizeUrl(baseUrl)
+        val response = client.get("$cleanUrl/api/state") {
             header(HttpHeaders.Cookie, cookie)
         }
         if (response.status != HttpStatusCode.OK) return null
-        val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
+        val text = response.bodyAsText().trimStart()
+        if (!text.startsWith("{")) return null
+        val root = json.parseToJsonElement(text).jsonObject
         val rev = root["rev"]?.jsonPrimitive?.intOrNull ?: 0
         val updatedAt = root["updatedAt"]?.jsonPrimitive?.longOrNull ?: 0L
         val rawState = (root["state"] as? JsonObject) ?: buildJsonObject {}
         val snapshot = extractMobileSnapshot(rawState)
         return StateGetResult(rev, updatedAt, rawState, snapshot)
     }
+
+    private fun normalizeUrl(baseUrl: String): String =
+        baseUrl.trim().trimEnd('/').let { url ->
+            if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
+        }
 
     suspend fun putState(
         baseUrl: String,
@@ -139,7 +154,8 @@ class PulseApiClient(engine: HttpClientEngine) {
             put("baseRev", kotlinx.serialization.json.JsonPrimitive(baseRev))
             put("state", mergedState)
         }
-        val response = client.put("$baseUrl/api/state") {
+        val cleanUrl = normalizeUrl(baseUrl)
+        val response = client.put("$cleanUrl/api/state") {
             header(HttpHeaders.Cookie, cookie)
             contentType(ContentType.Application.Json)
             setBody(body)
@@ -164,11 +180,13 @@ class PulseApiClient(engine: HttpClientEngine) {
     }
 
     suspend fun getMedofastStatus(baseUrl: String, cookie: String): MedofastStatusResponse? {
-        val response = client.get("$baseUrl/api/medofast/status") {
+        val cleanUrl = normalizeUrl(baseUrl)
+        val response = client.get("$cleanUrl/api/medofast/status") {
             header(HttpHeaders.Cookie, cookie)
         }
         if (response.status != HttpStatusCode.OK) return null
-        return json.decodeFromString<MedofastStatusResponse>(response.bodyAsText())
+        if (response.contentType()?.match(ContentType.Application.Json) != true) return null
+        return runCatching { json.decodeFromString<MedofastStatusResponse>(response.bodyAsText()) }.getOrNull()
     }
 
     private fun extractMobileSnapshot(rawState: JsonObject): SyncSnapshot {

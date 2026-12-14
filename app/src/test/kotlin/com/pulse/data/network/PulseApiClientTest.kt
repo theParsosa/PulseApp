@@ -14,6 +14,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,5 +48,18 @@ class PulseApiClientTest {
         assertEquals("dark", stateObj["webTheme"]!!.jsonPrimitive.content)
         assertTrue("done" in stateObj)
         assertTrue("mobile" in stateObj)
+    }
+
+    @Test
+    fun `getPlan returns null instead of throwing when server responds with HTML SPA fallback`() = runTest {
+        val engine = MockEngine {
+            respond(
+                content = "<!doctype html><html><body>Pulse</body></html>",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Text.Html.toString()),
+            )
+        }
+        val client = PulseApiClient(engine)
+        assertNull(client.getPlan("https://pulse-study-private.pages.dev", "pulse_session=abc"))
     }
 }

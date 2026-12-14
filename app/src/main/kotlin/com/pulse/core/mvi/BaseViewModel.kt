@@ -43,8 +43,10 @@ abstract class BaseViewModel<S, I, E>(initialState: S) : ViewModel() {
                 val msg = t.message.orEmpty()
                 val mapped = when {
                     msg.contains("نشست", ignoreCase = true) || msg.contains("401") -> AppError.SessionExpired
-                    msg.contains("Unable to resolve host", ignoreCase = true) ||
-                        msg.contains("timeout", ignoreCase = true) -> AppError.Offline
+                    t is java.io.IOException ||
+                        msg.contains("Unable to resolve host", ignoreCase = true) ||
+                        msg.contains("timeout", ignoreCase = true) ||
+                        msg.contains("Failed to connect", ignoreCase = true) -> AppError.Offline
                     else -> AppError.Unknown(msg.ifBlank { t::class.simpleName.orEmpty() })
                 }
                 onError(mapped)

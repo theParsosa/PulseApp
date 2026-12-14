@@ -207,8 +207,11 @@ class PulseRepository(
     }
 
     suspend fun login(baseUrl: String, password: String): Boolean {
-        val cookie = api.login(baseUrl.trimEnd('/'), password) ?: return false
-        prefs.updateSession(baseUrl.trimEnd('/'), cookie)
+        val normalized = baseUrl.trim().trimEnd('/').let {
+            if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
+        }
+        val cookie = api.login(normalized, password) ?: return false
+        prefs.updateSession(normalized, cookie)
         return true
     }
 
