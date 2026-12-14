@@ -85,7 +85,10 @@ fun PlanRoute(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("نقشه راه ۷۰ روزه", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    text = "نقشه راه ${state.days.size.coerceAtLeast(1).toPersianDigits()} روزه",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Rounded.Settings, contentDescription = "تنظیمات")
                 }
