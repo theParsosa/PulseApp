@@ -67,14 +67,14 @@ import com.pulse.domain.model.TaskPriority
 import com.pulse.domain.text.PersianTaskNlpParser
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.domain.text.toPersianDurationCompact
+import com.pulse.ui.designsystem.PulseDatePickerDialog
+import com.pulse.ui.designsystem.PulseTimePickerDialog
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.UUID
 
 private enum class QuickExpandPanel {
     NONE,
-    DATE,
-    TIME,
     DURATION,
     PRIORITY,
     SUBJECT,
@@ -136,6 +136,8 @@ fun TaskEditorSheet(
     var manualRecurrence by remember { mutableStateOf(false) }
 
     var expandedPanel by remember { mutableStateOf(QuickExpandPanel.NONE) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     val todayStr = remember { LocalDate.now().toString() }
@@ -295,17 +297,19 @@ fun TaskEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 FilterChip(
-                    selected = expandedPanel == QuickExpandPanel.DATE || scheduledDate != null,
+                    selected = showDatePicker || scheduledDate != null,
                     onClick = {
-                        expandedPanel = if (expandedPanel == QuickExpandPanel.DATE) QuickExpandPanel.NONE else QuickExpandPanel.DATE
+                        expandedPanel = QuickExpandPanel.NONE
+                        showDatePicker = true
                     },
                     leadingIcon = { Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(15.dp)) },
                     label = { Text(dateLabel) },
                 )
                 FilterChip(
-                    selected = expandedPanel == QuickExpandPanel.TIME || scheduledTime != null,
+                    selected = showTimePicker || scheduledTime != null,
                     onClick = {
-                        expandedPanel = if (expandedPanel == QuickExpandPanel.TIME) QuickExpandPanel.NONE else QuickExpandPanel.TIME
+                        expandedPanel = QuickExpandPanel.NONE
+                        showTimePicker = true
                     },
                     leadingIcon = { Icon(Icons.Rounded.AccessTime, contentDescription = null, modifier = Modifier.size(15.dp)) },
                     label = { Text(scheduledTime?.toPersianDigits() ?: "ساعت") },
@@ -368,26 +372,6 @@ fun TaskEditorSheet(
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (expandedPanel) {
-                            QuickExpandPanel.DATE -> {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(selected = scheduledDate == todayStr, onClick = { manualDate = true; scheduledDate = todayStr; expandedPanel = QuickExpandPanel.NONE }, label = { Text("امروز") })
-                                    FilterChip(selected = scheduledDate == tomorrowStr, onClick = { manualDate = true; scheduledDate = tomorrowStr; expandedPanel = QuickExpandPanel.NONE }, label = { Text("فردا") })
-                                    FilterChip(selected = scheduledDate == null, onClick = { manualDate = true; scheduledDate = null; expandedPanel = QuickExpandPanel.NONE }, label = { Text("صندوق ورودی") })
-                                    val base = runCatching { LocalDate.parse(scheduledDate ?: todayStr) }.getOrDefault(LocalDate.now())
-                                    TextButton(onClick = { manualDate = true; scheduledDate = base.plusDays(1).toString() }) { Text("+۱ روز") }
-                                }
-                            }
-                            QuickExpandPanel.TIME -> {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf(null to "بدون ساعت", "07:00" to "۰۷:۰۰", "09:00" to "۰۹:۰۰", "14:00" to "۱۴:۰۰", "17:00" to "۱۷:۰۰", "21:00" to "۲۱:۰۰").forEach { (t, lbl) ->
-                                        FilterChip(
-                                            selected = scheduledTime == t,
-                                            onClick = { manualTime = true; scheduledTime = t; expandedPanel = QuickExpandPanel.NONE },
-                                            label = { Text(lbl) },
-                                        )
-                                    }
-                                }
-                            }
                             QuickExpandPanel.DURATION -> {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf(15, 25, 45, 60, 90, 120).forEach { m ->
@@ -588,6 +572,38 @@ fun TaskEditorSheet(
             }
             Spacer(Modifier.height(4.dp))
         }
+    }
+
+    if (showDatePicker) {
+        val currentPicked = scheduledDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        PulseDatePickerDialog(
+            initialDate = currentPicked,
+            allowClear = true,
+            onDismiss = { showDatePicker = false },
+            onSelectDate = { picked ->
+                manualDate = true
+                scheduledDate = picked?.toString()
+            },
+        )
+    }
+
+    if (showTimePicker) {
+        val parts = scheduledTime?.split(":")
+        val initH = parts?.getOrNull(0)?.toIntOrNull() ?: 9
+        val initM = parts?.getOrNull(1)?.toIntOrNull() ?: 0
+        PulseTimePickerDialog(
+            initialHour = initH,
+            initialMinute = initM,
+            onDismiss = { showTimePicker = false },
+            onConfirm = { h, m ->
+                manualTime = true
+                scheduledTime = "%02d:%02d".format(h, m)
+            },
+            onClear = {
+                manualTime = true
+                scheduledTime = null
+            },
+        )
     }
 
     if (confirmDelete && initialItem != null && onDelete != null) {

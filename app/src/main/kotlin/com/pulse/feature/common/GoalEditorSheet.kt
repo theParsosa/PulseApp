@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.pulse.domain.date.JalaliCalendar
 import com.pulse.domain.model.GoalEvent
 import com.pulse.domain.model.GoalKind
+import com.pulse.ui.designsystem.PulseDatePickerDialog
 import java.time.LocalDate
 import java.util.UUID
 
@@ -60,6 +62,7 @@ fun GoalEditorSheet(
     var kind by remember(initialGoal) { mutableStateOf(initialGoal?.kind ?: GoalKind.EXAM) }
     var showCountdown by remember(initialGoal) { mutableStateOf(initialGoal?.isPrimaryCountdown ?: true) }
     var notes by remember(initialGoal) { mutableStateOf(initialGoal?.notes.orEmpty()) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     val parsedDate = remember(targetDate) {
         runCatching { LocalDate.parse(targetDate) }.getOrNull() ?: LocalDate.now().plusDays(14)
@@ -113,35 +116,36 @@ fun GoalEditorSheet(
 
             Text("تاریخ هدف", style = MaterialTheme.typography.labelLarge)
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                onClick = { showDatePicker = true },
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = { targetDate = parsedDate.minusDays(1).toString() }) {
-                        Text("۱ روز قبل")
-                    }
                     Text(
                         text = JalaliCalendar.fromLocalDate(parsedDate).formatLongPersian(),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
                     )
-                    TextButton(onClick = { targetDate = parsedDate.plusDays(1).toString() }) {
-                        Text("۱ روز بعد")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.CalendarMonth,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "انتخاب سریع",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
-                }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(7L to "۱ هفته بعد", 14L to "۲ هفته بعد", 30L to "۱ ماه بعد").forEach { (offset, label) ->
-                    FilterChip(
-                        selected = targetDate == LocalDate.now().plusDays(offset).toString(),
-                        onClick = { targetDate = LocalDate.now().plusDays(offset).toString() },
-                        label = { Text(label) },
-                    )
                 }
             }
 
@@ -207,5 +211,17 @@ fun GoalEditorSheet(
 
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showDatePicker) {
+        PulseDatePickerDialog(
+            initialDate = parsedDate,
+            allowClear = false,
+            title = "تاریخ هدف",
+            onDismiss = { showDatePicker = false },
+            onSelectDate = { picked ->
+                if (picked != null) targetDate = picked.toString()
+            },
+        )
     }
 }

@@ -1,5 +1,7 @@
 package com.pulse.feature.plan
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -30,13 +33,14 @@ import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewKanban
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,12 +71,14 @@ import com.pulse.domain.model.TaskPriority
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.domain.text.toPersianDuration
+import com.pulse.domain.text.toPersianDurationCompact
 import com.pulse.feature.ai.AiAssistantSheet
 import com.pulse.feature.ai.AiAssistantViewModel
 import com.pulse.feature.common.GoalEditorSheet
 import com.pulse.feature.common.SubjectManagerSheet
 import com.pulse.feature.common.TaskEditorSheet
 import com.pulse.feature.common.subjectPaletteFor
+import com.pulse.ui.designsystem.PulseDatePickerDialog
 import com.pulse.ui.designsystem.PulseHaptics
 import com.pulse.ui.designsystem.reveal
 import com.pulse.ui.designsystem.segmentedItemShape
@@ -125,6 +131,8 @@ fun PlanScreen(
     val cs = MaterialTheme.colorScheme
     var showTaskEditor by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<StudyItem?>(null) }
+    var newTaskDefaultDate by remember { mutableStateOf(state.selectedDate.toString()) }
+    var reschedulingItem by remember { mutableStateOf<StudyItem?>(null) }
     var showSubjectManager by remember { mutableStateOf(false) }
     var showGoalEditor by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<GoalEvent?>(null) }
@@ -145,11 +153,17 @@ fun PlanScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "برنامه‌ریز",
-                    style = MaterialTheme.typography.headlineMedium,
+                    text = "برنامه‌ریز و ساماندهی",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
                 )
+                val overdueSuffix = if (state.overdueItems.isNotEmpty()) {
+                    " · ${state.overdueItems.size.toPersianDigits()} عقب‌افتاده"
+                } else {
+                    ""
+                }
                 Text(
-                    text = "${state.timeframeItems.size.toPersianDigits()} وظیفه فعال · ${state.inboxItems.size.toPersianDigits()} صندوق ورودی",
+                    text = "${state.timeframeItems.size.toPersianDigits()} برنامه‌ریزی‌شده · ${state.inboxItems.size.toPersianDigits()} در صندوق$overdueSuffix",
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant,
                 )
@@ -193,7 +207,7 @@ fun PlanScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "زمان‌بندی",
+                        text = "برنامه روزانه",
                         style = MaterialTheme.typography.labelLarge,
                         color = if (isList) cs.onPrimaryContainer else cs.onSurfaceVariant,
                         maxLines = 1,
@@ -223,7 +237,7 @@ fun PlanScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (reviewBoxEnabled) "تخته کار" else "صندوق و تخته کار",
+                        text = "صندوق و برد",
                         style = MaterialTheme.typography.labelLarge,
                         color = if (isBoard) cs.onPrimaryContainer else cs.onSurfaceVariant,
                         maxLines = 1,
@@ -265,6 +279,9 @@ fun PlanScreen(
         }
     }
 
+    val todayIso = state.today.toString()
+    val tomorrowIso = state.today.plusDays(1).toString()
+
     Box(modifier = Modifier.fillMaxSize()) {
         if (effectiveViewMode == PlanViewMode.REVIEW && reviewBoxEnabled) {
             Column(
@@ -284,139 +301,135 @@ fun PlanScreen(
                 }
             }
         } else {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item(key = "header") {
-                headerBlock()
+            val groupedByDay = remember(state.timeframeItems) {
+                state.timeframeItems.groupBy { it.occurrenceDate.ifBlank { todayIso } }
+                    .toSortedMap()
+                    .toList()
             }
 
-            item(key = "view-switcher") {
-                modeSwitcherBlock()
-            }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(key = "header") {
+                    headerBlock()
+                }
 
-            // Tidy Timeframe + Subject Filter bar
-            item(key = "filters") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        listOf(
-                            PlanTimeframe.TODAY to "امروز",
-                            PlanTimeframe.WEEK to "این هفته",
-                            PlanTimeframe.MONTH to "این ماه",
-                            PlanTimeframe.ALL_AND_INBOX to "همه",
-                        ).forEach { (tf, label) ->
-                            FilterChip(
-                                selected = state.timeframe == tf,
-                                onClick = { onIntent(PlanIntent.SetTimeframe(tf)) },
-                                label = { Text(label) },
-                            )
-                        }
-                    }
+                item(key = "view-switcher") {
+                    modeSwitcherBlock()
+                }
 
+                // Clear 3-tile Organize Triage Strip: Inbox | Overdue | Goals
+                item(key = "triage-strip") {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FilterChip(
-                            selected = state.selectedSubjectId == null,
-                            onClick = { onIntent(PlanIntent.SelectSubjectFilter(null)) },
-                            label = { Text("همه گروه‌ها") },
+                        TriageSummaryTile(
+                            icon = Icons.Rounded.Inbox,
+                            count = state.inboxItems.size,
+                            label = "صندوق",
+                            highlighted = state.inboxItems.isNotEmpty() && effectiveViewMode != PlanViewMode.KANBAN,
+                            isAlert = false,
+                            onClick = {
+                                PulseHaptics.tap(view)
+                                onIntent(PlanIntent.SetViewMode(PlanViewMode.KANBAN))
+                            },
+                            modifier = Modifier.weight(1f),
                         )
-                        state.subjects.forEach { subject ->
-                            FilterChip(
-                                selected = state.selectedSubjectId == subject.id,
-                                onClick = {
-                                    onIntent(
-                                        PlanIntent.SelectSubjectFilter(
-                                            if (state.selectedSubjectId == subject.id) null else subject.id,
-                                        ),
-                                    )
-                                },
-                                label = { Text(subject.name) },
-                            )
-                        }
-                        AssistChip(
-                            onClick = { showSubjectManager = true },
-                            label = { Text("+ گروه") },
+                        TriageSummaryTile(
+                            icon = Icons.Rounded.WarningAmber,
+                            count = state.overdueItems.size,
+                            label = "عقب‌افتاده",
+                            highlighted = state.overdueItems.isNotEmpty(),
+                            isAlert = state.overdueItems.isNotEmpty(),
+                            onClick = {
+                                PulseHaptics.tap(view)
+                                if (state.overdueItems.isNotEmpty()) {
+                                    onIntent(PlanIntent.MoveOverdueToToday)
+                                } else {
+                                    onIntent(PlanIntent.SetViewMode(PlanViewMode.LIST))
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TriageSummaryTile(
+                            icon = Icons.Rounded.Flag,
+                            count = state.goals.size,
+                            label = "اهداف",
+                            highlighted = goalsExpanded,
+                            isAlert = false,
+                            onClick = {
+                                PulseHaptics.tap(view)
+                                goalsExpanded = !goalsExpanded
+                            },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
-            }
 
-            // Clean Collapsible Goals Card
-            item(key = "goals-card") {
-                Surface(
-                    onClick = { goalsExpanded = !goalsExpanded },
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                        Row(
+                // Expandable Goals Drawer (stays hidden cleanly until tapped)
+                if (goalsExpanded) {
+                    item(key = "goals-drawer") {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = cs.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Icon(Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(16.dp), tint = cs.primary)
-                                Text(
-                                    text = if (state.goals.isEmpty()) "اهداف و آزمون‌ها" else "${state.goals.size.toPersianDigits()} هدف فعال",
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(
-                                    onClick = {
-                                        editingGoal = null
-                                        showGoalEditor = true
-                                    },
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("+ جدید")
-                                }
-                                Icon(
-                                    imageVector = if (goalsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                        if (goalsExpanded && state.goals.isNotEmpty()) {
-                            Spacer(Modifier.height(6.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                state.goals.forEach { goal ->
-                                    Surface(
+                                    Text(
+                                        text = "اهداف و رویدادهای پیش‌رو",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    TextButton(
                                         onClick = {
-                                            editingGoal = goal
+                                            editingGoal = null
                                             showGoalEditor = true
                                         },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = cs.surfaceContainer,
-                                        modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        Text("+ هدف جدید")
+                                    }
+                                }
+                                if (state.goals.isEmpty()) {
+                                    Text(
+                                        text = "هنوز هدفی ثبت نشده؛ برای نمایش شمارش معکوس روی داشبورد یک هدف بساز.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = cs.onSurfaceVariant,
+                                    )
+                                } else {
+                                    state.goals.forEach { goal ->
+                                        Surface(
+                                            onClick = {
+                                                editingGoal = goal
+                                                showGoalEditor = true
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = cs.surfaceContainer,
+                                            modifier = Modifier.fillMaxWidth(),
                                         ) {
-                                            Text(goal.title, style = MaterialTheme.typography.bodyMedium)
-                                            val j = runCatching {
-                                                JalaliCalendar.formatShort(LocalDate.parse(goal.targetDate))
-                                            }.getOrDefault(goal.targetDate)
-                                            Text(j, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(goal.title, style = MaterialTheme.typography.bodyMedium)
+                                                val j = runCatching {
+                                                    JalaliCalendar.formatShort(LocalDate.parse(goal.targetDate))
+                                                }.getOrDefault(goal.targetDate)
+                                                Text(j, style = MaterialTheme.typography.bodySmall, color = cs.primary)
+                                            }
                                         }
                                     }
                                 }
@@ -424,128 +437,99 @@ fun PlanScreen(
                         }
                     }
                 }
-            }
 
-            if (state.viewMode == PlanViewMode.KANBAN) {
-                if (state.inboxItems.isNotEmpty()) {
-                    item(key = "inbox-header") {
+                // Group & Timeframe Filters
+                item(key = "filters") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (effectiveViewMode != PlanViewMode.KANBAN) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                listOf(
+                                    PlanTimeframe.TODAY to "امروز",
+                                    PlanTimeframe.WEEK to "این هفته",
+                                    PlanTimeframe.MONTH to "این ماه",
+                                    PlanTimeframe.ALL_AND_INBOX to "همه آینده",
+                                ).forEach { (tf, label) ->
+                                    FilterChip(
+                                        selected = state.timeframe == tf,
+                                        onClick = { onIntent(PlanIntent.SetTimeframe(tf)) },
+                                        label = { Text(label) },
+                                    )
+                                }
+                            }
+                        }
+
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Rounded.Inbox, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(
-                                text = "صندوق ورودی (${state.inboxItems.size.toPersianDigits()})",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                            FilterChip(
+                                selected = state.selectedSubjectId == null,
+                                onClick = { onIntent(PlanIntent.SelectSubjectFilter(null)) },
+                                label = { Text("همه گروه‌ها") },
+                            )
+                            state.subjects.forEach { subject ->
+                                FilterChip(
+                                    selected = state.selectedSubjectId == subject.id,
+                                    onClick = {
+                                        onIntent(
+                                            PlanIntent.SelectSubjectFilter(
+                                                if (state.selectedSubjectId == subject.id) null else subject.id,
+                                            ),
+                                        )
+                                    },
+                                    label = { Text(subject.name) },
+                                )
+                            }
+                            AssistChip(
+                                onClick = { showSubjectManager = true },
+                                label = { Text("+ گروه") },
                             )
                         }
                     }
-                    itemsIndexed(
-                        items = state.inboxItems,
-                        key = { _, occ -> "inbox-${occ.item.id}" },
-                    ) { index, occ ->
-                        PlanOccurrenceRow(
-                            occurrence = occ,
-                            index = index,
-                            totalCount = state.inboxItems.size,
-                            onToggleDone = { onIntent(PlanIntent.ToggleItem(occ.item.id, "ONCE", !occ.done)) },
-                            onEdit = {
-                                editingItem = occ.item
-                                showTaskEditor = true
-                            },
-                        )
-                    }
                 }
 
-                val pool = state.timeframeItems.distinctBy { it.item.id }
-                val todoList = pool.filter { !it.done && it.item.status == StudyItemStatus.TODO }
-                val inProgressList = pool.filter { !it.done && it.item.status == StudyItemStatus.IN_PROGRESS }
-                val doneList = pool.filter { it.done || it.item.status == StudyItemStatus.DONE }
-
-                item(key = "kanban-todo") {
-                    KanbanGroupCard(
-                        title = "برای انجام (${todoList.size.toPersianDigits()})",
-                        items = todoList,
-                        onAdvance = { onIntent(PlanIntent.AdvanceKanbanStatus(it.item.id)) },
-                        onEdit = {
-                            editingItem = it.item
-                            showTaskEditor = true
-                        },
-                    )
-                }
-                item(key = "kanban-progress") {
-                    KanbanGroupCard(
-                        title = "در حال انجام (${inProgressList.size.toPersianDigits()})",
-                        items = inProgressList,
-                        onAdvance = { onIntent(PlanIntent.AdvanceKanbanStatus(it.item.id)) },
-                        onEdit = {
-                            editingItem = it.item
-                            showTaskEditor = true
-                        },
-                    )
-                }
-                item(key = "kanban-done") {
-                    KanbanGroupCard(
-                        title = "انجام‌شده (${doneList.size.toPersianDigits()})",
-                        items = doneList,
-                        onAdvance = { onIntent(PlanIntent.AdvanceKanbanStatus(it.item.id)) },
-                        onEdit = {
-                            editingItem = it.item
-                            showTaskEditor = true
-                        },
-                    )
-                }
-            } else {
-                if (state.timeframeItems.isEmpty() && state.inboxItems.isEmpty()) {
-                    item(key = "empty-list") {
-                        EmptyPlanCard(
-                            title = "برنامه این بازه خالی است",
-                            body = "با دکمه + یک وظیفه با تاریخ یا در صندوق ورودی ثبت کن.",
-                        )
-                    }
-                } else {
-                    itemsIndexed(
-                        items = state.timeframeItems,
-                        key = { _, occ -> "tf-${occ.item.id}:${occ.occurrenceKey}:${occ.occurrenceDate}" },
-                    ) { index, occ ->
-                        PlanOccurrenceRow(
-                            occurrence = occ,
-                            index = index,
-                            totalCount = state.timeframeItems.size,
-                            showDate = true,
-                            onToggleDone = { onIntent(PlanIntent.ToggleItem(occ.item.id, occ.occurrenceKey, !occ.done)) },
-                            onEdit = {
-                                editingItem = occ.item
-                                showTaskEditor = true
-                            },
-                        )
-                    }
-
-                    if (state.inboxItems.isNotEmpty() && state.timeframe == PlanTimeframe.ALL_AND_INBOX) {
-                        item(key = "inbox-header-list") {
+                if (effectiveViewMode == PlanViewMode.KANBAN) {
+                    // Organize View: 1-tap Inbox Triaging + Workflow Columns
+                    if (state.inboxItems.isNotEmpty()) {
+                        item(key = "inbox-header") {
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(top = 6.dp),
                             ) {
-                                Icon(Icons.Rounded.Inbox, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "صندوق ورودی (${state.inboxItems.size.toPersianDigits()})",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Inbox, contentDescription = null, modifier = Modifier.size(18.dp), tint = cs.primary)
+                                    Text(
+                                        text = "صندوق ورودی — آماده زمان‌بندی (${state.inboxItems.size.toPersianDigits()})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                         itemsIndexed(
                             items = state.inboxItems,
-                            key = { _, occ -> "inbox-list-${occ.item.id}" },
+                            key = { _, occ -> "inbox-${occ.item.id}" },
                         ) { index, occ ->
-                            PlanOccurrenceRow(
+                            InboxTriageCard(
                                 occurrence = occ,
                                 index = index,
                                 totalCount = state.inboxItems.size,
-                                onToggleDone = { onIntent(PlanIntent.ToggleItem(occ.item.id, "ONCE", !occ.done)) },
+                                onScheduleToday = { onIntent(PlanIntent.MoveItem(occ.item.id, todayIso)) },
+                                onScheduleTomorrow = { onIntent(PlanIntent.MoveItem(occ.item.id, tomorrowIso)) },
+                                onPickDate = { reschedulingItem = occ.item },
+                                onToggleDone = { onIntent(PlanIntent.ToggleItem(occ.item.id, "inbox", !occ.done)) },
                                 onEdit = {
                                     editingItem = occ.item
                                     showTaskEditor = true
@@ -553,23 +537,248 @@ fun PlanScreen(
                             )
                         }
                     }
-                }
-            }
 
-            if (state.burnup.isNotEmpty()) {
-                item(key = "burnup") {
-                    BurnupChart(points = state.burnup, modifier = Modifier.padding(top = 4.dp))
+                    val pool = state.timeframeItems.distinctBy { it.item.id }
+                    val todoList = pool.filter { !it.done && it.item.status == StudyItemStatus.TODO }
+                    val inProgressList = pool.filter { !it.done && it.item.status == StudyItemStatus.IN_PROGRESS }
+                    val doneList = pool.filter { it.done || it.item.status == StudyItemStatus.DONE }
+
+                    item(key = "kanban-todo") {
+                        KanbanGroupCard(
+                            title = "برای انجام (${todoList.size.toPersianDigits()})",
+                            items = todoList,
+                            onAdvance = { onIntent(PlanIntent.AdvanceKanbanStatus(it.item.id)) },
+                            onEdit = {
+                                editingItem = it.item
+                                showTaskEditor = true
+                            },
+                        )
+                    }
+                    item(key = "kanban-progress") {
+                        KanbanGroupCard(
+                            title = "در حال انجام (${inProgressList.size.toPersianDigits()})",
+                            items = inProgressList,
+                            onAdvance = { onIntent(PlanIntent.AdvanceKanbanStatus(it.item.id)) },
+                            onEdit = {
+                                editingItem = it.item
+                                showTaskEditor = true
+                            },
+                        )
+                    }
+                    item(key = "kanban-done") {
+                        KanbanGroupCard(
+                            title = "انجام‌شده (${doneList.size.toPersianDigits()})",
+                            items = doneList,
+                            onAdvance = { onIntent(PlanIntent.AdvanceKanbanStatus(it.item.id)) },
+                            onEdit = {
+                                editingItem = it.item
+                                showTaskEditor = true
+                            },
+                        )
+                    }
+                } else {
+                    // Schedule View: Overdue + Clean Day-by-Day Grouped Agenda
+                    if (state.overdueItems.isNotEmpty()) {
+                        item(key = "overdue-header") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = cs.error,
+                                    )
+                                    Text(
+                                        text = "عقب‌افتاده (${state.overdueItems.size.toPersianDigits()})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.error,
+                                    )
+                                }
+                                TextButton(onClick = { onIntent(PlanIntent.MoveOverdueToToday) }) {
+                                    Icon(Icons.Rounded.Today, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("همه به امروز")
+                                }
+                            }
+                        }
+                        itemsIndexed(
+                            items = state.overdueItems,
+                            key = { _, occ -> "overdue-${occ.item.id}" },
+                        ) { index, occ ->
+                            PlanOccurrenceRow(
+                                occurrence = occ,
+                                index = index,
+                                totalCount = state.overdueItems.size,
+                                showDate = true,
+                                isOverdue = true,
+                                onToggleDone = { onIntent(PlanIntent.ToggleItem(occ.item.id, occ.occurrenceKey, true)) },
+                                onReschedule = { reschedulingItem = occ.item },
+                                onEdit = {
+                                    editingItem = occ.item
+                                    showTaskEditor = true
+                                },
+                            )
+                        }
+                    }
+
+                    if (groupedByDay.isEmpty() && state.overdueItems.isEmpty() && state.inboxItems.isEmpty()) {
+                        item(key = "empty-list") {
+                            EmptyPlanCard(
+                                title = "برنامه این بازه خالی است",
+                                body = "با دکمه + یک وظیفه جدید ثبت کن یا از دستیار هوشمند بخواه برایت برنامه‌ریزی کند.",
+                            )
+                        }
+                    } else {
+                        groupedByDay.forEach { (dateIso, dayItems) ->
+                            val parsedDay = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+                            val dayTitle = when (dateIso) {
+                                todayIso -> "امروز · ${parsedDay?.let { JalaliCalendar.formatShort(it) } ?: ""}"
+                                tomorrowIso -> "فردا · ${parsedDay?.let { JalaliCalendar.formatShort(it) } ?: ""}"
+                                else -> parsedDay?.let { JalaliCalendar.fromLocalDate(it).formatLongPersian() } ?: dateIso
+                            }
+                            val dayMinutes = dayItems.sumOf { it.item.estimatedMinutes }
+
+                            item(key = "day-hdr-$dateIso") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp, bottom = 2.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = dayTitle,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (dateIso == todayIso) cs.primary else cs.onSurface,
+                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = cs.surfaceContainerHigh,
+                                        ) {
+                                            Text(
+                                                text = dayMinutes.toPersianDurationCompact(),
+                                                style = MaterialTheme.typography.labelSmall.tabular,
+                                                color = cs.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            editingItem = null
+                                            newTaskDefaultDate = dateIso
+                                            showTaskEditor = true
+                                        },
+                                        modifier = Modifier.size(30.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Add,
+                                            contentDescription = "افزودن وظیفه به این روز",
+                                            modifier = Modifier.size(18.dp),
+                                            tint = cs.primary,
+                                        )
+                                    }
+                                }
+                            }
+
+                            itemsIndexed(
+                                items = dayItems,
+                                key = { _, occ -> "day-$dateIso-${occ.item.id}:${occ.occurrenceKey}" },
+                            ) { index, occ ->
+                                PlanOccurrenceRow(
+                                    occurrence = occ,
+                                    index = index,
+                                    totalCount = dayItems.size,
+                                    showDate = false,
+                                    onToggleDone = { onIntent(PlanIntent.ToggleItem(occ.item.id, occ.occurrenceKey, !occ.done)) },
+                                    onReschedule = { reschedulingItem = occ.item },
+                                    onEdit = {
+                                        editingItem = occ.item
+                                        showTaskEditor = true
+                                    },
+                                )
+                            }
+                        }
+
+                        if (state.inboxItems.isNotEmpty()) {
+                            item(key = "inbox-cta-footer") {
+                                Surface(
+                                    onClick = { onIntent(PlanIntent.SetViewMode(PlanViewMode.KANBAN)) },
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = cs.secondaryContainer.copy(alpha = 0.5f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Icon(Icons.Rounded.Inbox, contentDescription = null, tint = cs.onSecondaryContainer)
+                                            Text(
+                                                text = "${state.inboxItems.size.toPersianDigits()} وظیفه بدون تاریخ در صندوق منتظر زمان‌بندی هستند",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = cs.onSecondaryContainer,
+                                            )
+                                        }
+                                        Text(
+                                            text = "ساماندهی",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = cs.primary,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
-        }
+    }
+
+    if (reschedulingItem != null) {
+        val targetItem = reschedulingItem!!
+        val initDate = targetItem.scheduledDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        PulseDatePickerDialog(
+            initialDate = initDate,
+            today = state.today,
+            allowClear = !targetItem.isRecurring,
+            clearLabel = "انتقال به صندوق",
+            title = "تغییر تاریخ وظیفه",
+            onDismiss = { reschedulingItem = null },
+            onSelectDate = { picked ->
+                onIntent(PlanIntent.MoveItem(targetItem.id, picked?.toString()))
+            },
+        )
     }
 
     if (showTaskEditor) {
         TaskEditorSheet(
             initialItem = editingItem,
             subjects = state.subjects,
-            defaultDate = state.selectedDate.toString(),
+            defaultDate = newTaskDefaultDate,
+            reviewBoxEnabled = reviewBoxEnabled,
             onDismiss = {
                 showTaskEditor = false
                 editingItem = null
@@ -617,32 +826,171 @@ fun PlanScreen(
 }
 
 @Composable
+private fun TriageSummaryTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    count: Int,
+    label: String,
+    highlighted: Boolean,
+    isAlert: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val container = when {
+        isAlert -> cs.errorContainer.copy(alpha = 0.72f)
+        highlighted -> cs.primaryContainer.copy(alpha = 0.75f)
+        else -> cs.surfaceContainerLow
+    }
+    val content = when {
+        isAlert -> cs.onErrorContainer
+        highlighted -> cs.onPrimaryContainer
+        else -> cs.onSurface
+    }
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = container,
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = content)
+            Column {
+                Text(
+                    text = count.toPersianDigits(),
+                    style = MaterialTheme.typography.titleSmall.tabular,
+                    fontWeight = FontWeight.Bold,
+                    color = content,
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = content.copy(alpha = 0.85f),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InboxTriageCard(
+    occurrence: ResolvedStudyOccurrence,
+    index: Int,
+    totalCount: Int,
+    onScheduleToday: () -> Unit,
+    onScheduleTomorrow: () -> Unit,
+    onPickDate: () -> Unit,
+    onToggleDone: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val shape = segmentedItemShape(index, totalCount, outer = 20.dp, inner = 6.dp)
+    val priorityColor = when (occurrence.item.priority) {
+        TaskPriority.P1 -> cs.error
+        TaskPriority.P2 -> cs.tertiary
+        TaskPriority.P3 -> cs.primary
+        TaskPriority.P4 -> cs.onSurfaceVariant
+    }
+    Surface(
+        onClick = onEdit,
+        shape = shape,
+        color = cs.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .reveal(index),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                IconButton(onClick = onToggleDone, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = if (occurrence.done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (occurrence.done) cs.secondary else priorityColor,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = occurrence.item.title.bidiIsolate(),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${occurrence.subject?.name ?: "عمومی"} · ${occurrence.item.estimatedMinutes.toPersianDuration()}",
+                        style = MaterialTheme.typography.bodySmall.tabular,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FilterChip(
+                    selected = false,
+                    onClick = onScheduleToday,
+                    label = { Text("امروز") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = onScheduleTomorrow,
+                    label = { Text("فردا") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = onPickDate,
+                    leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                    label = { Text("تاریخ دیگر") },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PlanOccurrenceRow(
     occurrence: ResolvedStudyOccurrence,
     index: Int,
     totalCount: Int,
     showDate: Boolean = false,
+    isOverdue: Boolean = false,
     onToggleDone: () -> Unit,
+    onReschedule: (() -> Unit)? = null,
     onEdit: () -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     val shape = segmentedItemShape(index, totalCount, outer = 20.dp, inner = 6.dp)
     val palette = subjectPaletteFor(occurrence.subject?.colorTokenIndex ?: 0)
     val priorityColor = when (occurrence.item.priority) {
-        TaskPriority.P1 -> MaterialTheme.colorScheme.error
-        TaskPriority.P2 -> MaterialTheme.colorScheme.tertiary
-        TaskPriority.P3 -> MaterialTheme.colorScheme.primary
-        TaskPriority.P4 -> MaterialTheme.colorScheme.onSurfaceVariant
+        TaskPriority.P1 -> cs.error
+        TaskPriority.P2 -> cs.tertiary
+        TaskPriority.P3 -> cs.primary
+        TaskPriority.P4 -> cs.onSurfaceVariant
     }
     Surface(
         onClick = onEdit,
         shape = shape,
-        color = if (occurrence.done) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer,
+        color = when {
+            isOverdue -> cs.errorContainer.copy(alpha = 0.25f)
+            occurrence.done -> cs.surfaceContainerLow
+            else -> cs.surfaceContainer
+        },
         modifier = Modifier
             .fillMaxWidth()
             .reveal(index),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -685,7 +1033,20 @@ private fun PlanOccurrenceRow(
                     Text(
                         text = "$timePart${occurrence.subject?.name ?: "عمومی"} · ${occurrence.item.estimatedMinutes.toPersianDuration()}$dateSuffix",
                         style = MaterialTheme.typography.bodySmall.tabular,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (isOverdue) cs.error else cs.onSurfaceVariant,
+                    )
+                }
+            }
+            if (onReschedule != null && !occurrence.done) {
+                IconButton(
+                    onClick = onReschedule,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarMonth,
+                        contentDescription = "تغییر تاریخ",
+                        modifier = Modifier.size(18.dp),
+                        tint = cs.onSurfaceVariant,
                     )
                 }
             }
@@ -738,7 +1099,7 @@ private fun KanbanGroupCard(
                                 )
                             }
                             TextButton(onClick = { onAdvance(occ) }) {
-                                Text("بعدی")
+                                Text("مرحله بعد")
                             }
                         }
                     }

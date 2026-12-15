@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ColorLens
@@ -101,6 +102,7 @@ import com.pulse.ui.designsystem.ExpressiveHeroHeader
 import com.pulse.ui.designsystem.PulseAccentPreset
 import com.pulse.ui.designsystem.PulseAccentPresets
 import com.pulse.ui.designsystem.PulseHaptics
+import com.pulse.ui.designsystem.PulseTimePickerDialog
 import com.pulse.ui.designsystem.SegmentedActionRow
 import com.pulse.ui.designsystem.SegmentedBlock
 import com.pulse.ui.designsystem.SegmentedGroup
@@ -127,6 +129,7 @@ fun SettingsScreen(
     var notificationsGranted by remember {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
+    var showReminderTimePicker by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         usageGranted = tracker.hasUsageAccess()
         notificationsGranted = NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -345,15 +348,46 @@ fun SettingsScreen(
                                     .padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Text(
-                                    text = "ساعت یادآور",
-                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "ساعت یادآور",
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                    )
+                                    val hh = state.settings.reminderHour.toString().padStart(2, '0').toPersianDigits()
+                                    val mm = state.settings.reminderMinute.toString().padStart(2, '0').toPersianDigits()
+                                    Surface(
+                                        onClick = { showReminderTimePicker = true },
+                                        shape = CircleShape,
+                                        color = cs.primaryContainer,
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.AccessTime,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = cs.onPrimaryContainer,
+                                            )
+                                            Text(
+                                                text = "$hh:$mm · تنظیم دقیق",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = cs.onPrimaryContainer,
+                                            )
+                                        }
+                                    }
+                                }
                                 val hours = listOf(9 to "۰۹:۰۰", 14 to "۱۴:۰۰", 17 to "۱۷:۰۰", 21 to "۲۱:۰۰")
                                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                                     hours.forEachIndexed { idx, (hour, label) ->
                                         SegmentedButton(
-                                            selected = state.settings.reminderHour == hour,
+                                            selected = state.settings.reminderHour == hour && state.settings.reminderMinute == 0,
                                             onClick = { viewModel.onIntent(SettingsIntent.SetReminderTime(hour, 0)) },
                                             shape = SegmentedButtonDefaults.itemShape(index = idx, count = hours.size),
                                         ) {
@@ -622,6 +656,16 @@ fun SettingsScreen(
             onTestConnection = { cfg, key -> viewModel.onIntent(SettingsIntent.TestAiConnection(cfg, key)) },
             onClearKey = { viewModel.onIntent(SettingsIntent.ClearAiKey) },
             onDismiss = { showAiSettingsSheet = false },
+        )
+    }
+
+    if (showReminderTimePicker) {
+        PulseTimePickerDialog(
+            initialHour = state.settings.reminderHour,
+            initialMinute = state.settings.reminderMinute,
+            title = "ساعت یادآور روزانه",
+            onDismiss = { showReminderTimePicker = false },
+            onConfirm = { h, m -> viewModel.onIntent(SettingsIntent.SetReminderTime(h, m)) },
         )
     }
 }

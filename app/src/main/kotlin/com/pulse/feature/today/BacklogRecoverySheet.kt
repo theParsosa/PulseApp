@@ -49,6 +49,7 @@ import com.pulse.domain.engine.ResolvedStudyOccurrence
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.domain.text.toPersianDurationCompact
+import com.pulse.ui.designsystem.PulseDatePickerDialog
 import com.pulse.ui.designsystem.segmentedItemShape
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -258,25 +259,21 @@ private fun BacklogOccurrenceCard(
                             Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
                     )
-                    DropdownMenu(
-                        expanded = dayMenuExpanded,
-                        onDismissRequest = { dayMenuExpanded = false },
-                    ) {
-                        candidateDates.forEach { d ->
-                            val iso = d.toString()
-                            val label = when (iso) {
-                                todayIso -> "امروز (${JalaliCalendar.formatShort(d)})"
-                                tomorrowIso -> "فردا (${JalaliCalendar.formatShort(d)})"
-                                else -> JalaliCalendar.formatShort(d)
-                            }
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    onSelect(UniversalTaskChoice.MoveTo(iso))
-                                    dayMenuExpanded = false
-                                },
-                            )
-                        }
+                    if (dayMenuExpanded) {
+                        val todayDate = runCatching { LocalDate.parse(todayIso) }.getOrDefault(LocalDate.now())
+                        val pickedDate = moveTarget?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: todayDate
+                        PulseDatePickerDialog(
+                            initialDate = pickedDate,
+                            today = todayDate,
+                            allowClear = false,
+                            title = "انتقال به تاریخ",
+                            onDismiss = { dayMenuExpanded = false },
+                            onSelectDate = { d ->
+                                if (d != null) {
+                                    onSelect(UniversalTaskChoice.MoveTo(d.toString()))
+                                }
+                            },
+                        )
                     }
                 }
 

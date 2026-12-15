@@ -23,6 +23,7 @@ import com.pulse.domain.model.StudyItemStatus
 import com.pulse.domain.model.StudyPlan
 import com.pulse.domain.model.Subject
 import com.pulse.domain.text.bidiIsolate
+import com.pulse.domain.text.toPersianDigits
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -65,6 +66,7 @@ data class PlanUiState(
     val subjects: List<Subject> = emptyList(),
     val goals: List<GoalEvent> = emptyList(),
     val timeframeItems: List<ResolvedStudyOccurrence> = emptyList(),
+    val overdueItems: List<ResolvedStudyOccurrence> = emptyList(),
     val selectedDateItems: List<ResolvedStudyOccurrence> = emptyList(),
     val inboxItems: List<ResolvedStudyOccurrence> = emptyList(),
     val dayLoads: Map<String, DayLoad> = emptyMap(),
@@ -85,6 +87,7 @@ sealed interface PlanIntent {
     data class ToggleItem(val itemId: String, val occurrenceKey: String, val completed: Boolean) : PlanIntent
     data class AdvanceKanbanStatus(val itemId: String) : PlanIntent
     data class MoveItem(val itemId: String, val targetDate: String?) : PlanIntent
+    data object MoveOverdueToToday : PlanIntent
     data class UndoMove(val itemId: String, val previousDate: String?) : PlanIntent
     data class SaveItem(val item: StudyItem) : PlanIntent
     data class DeleteItem(val itemId: String) : PlanIntent
@@ -165,7 +168,35 @@ class PlanViewModel(
             items = filteredItems,
             completions = data.completions,
             subjects = subjectMap,
+        ).sortedWith(
+            compareBy<ResolvedStudyOccurrence>(
+                { it.occurrenceDate },
+                { it.done },
+                { it.item.scheduledTime ?: "99:99" },
+                { it.item.priority.level },
+            ),
         )
+
+        val todayIso = today.toString()
+        val overdueItems = filteredItems
+            .asSequence()
+            .filter { !it.isRecurring && it.scheduledDate != null && it.scheduledDate!! < todayIso }
+            .mapNotNull { item ->
+                val dateKey = item.scheduledDate ?: return@mapNotNull null
+                val comp = data.completions[item.id to dateKey]?.takeIf { it.deletedAt == null }
+                val done = comp?.done == true || item.status == StudyItemStatus.DONE
+                if (done) return@mapNotNull null
+                ResolvedStudyOccurrence(
+                    item = item,
+                    subject = item.subjectId?.let { subjectMap[it] },
+                    occurrenceDate = dateKey,
+                    occurrenceKey = dateKey,
+                    done = false,
+                    actualMinutes = comp?.actualMinutes ?: 0,
+                )
+            }
+            .sortedWith(compareBy({ it.occurrenceDate }, { it.item.priority.level }))
+            .toList()
 
         val selectedDaySnapshot = UniversalPlanEngine.computeDaySnapshot(
             date = ctrl.date,
@@ -253,6 +284,7 @@ class PlanViewModel(
             subjects = localizedSubjects,
             goals = data.goals,
             timeframeItems = timeframeItems,
+            overdueItems = overdueItems,
             selectedDateItems = selectedDaySnapshot.scheduledItems,
             inboxItems = inboxItems,
             dayLoads = dayLoads,
@@ -305,6 +337,15 @@ class PlanViewModel(
                         previousDate = prevDate,
                     ),
                 )
+            }
+            PlanIntent.MoveOverdueToToday -> launchGuarded {
+                val todayStr = LocalDate.now().toString()
+                val overdue = state.value.overdueItems
+                if (overdue.isEmpty()) return@launchGuarded
+                overdue.forEach { occ ->
+                    repository.moveItemToDate(occ.item.id, todayStr)
+                }
+                emitEffect(PlanEffect.ShowMessage("${overdue.size.toPersianDigits()} وظیفه عقب‌افتاده به امروز منتقل شد"))
             }
             is PlanIntent.UndoMove -> launchGuarded {
                 repository.moveItemToDate(intent.itemId, intent.previousDate)
