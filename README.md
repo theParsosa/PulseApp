@@ -15,7 +15,7 @@
 - **Tri-Calendar:** Simultaneous Jalali, Gregorian, and Hijri calendar with toggleable Iranian, religious, world, and historical occasions.
 
 ## Download Beta
-Grab the latest APK from [GitHub Releases](https://github.com/theParsosa/PulseUniversal/releases).
+Grab the latest APK from [GitHub Releases](https://github.com/theParsosa/PulseApp/releases).
 
 ## Contributors
 - **Parsa Khoshsima** ([@theParsosa](https://github.com/theParsosa)) — Creator & Lead Developer
