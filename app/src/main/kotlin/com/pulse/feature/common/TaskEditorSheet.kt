@@ -68,6 +68,7 @@ import com.pulse.domain.text.PersianTaskNlpParser
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.domain.text.toPersianDurationCompact
 import com.pulse.ui.designsystem.PulseDatePickerDialog
+import com.pulse.ui.designsystem.PulseDurationPickerDialog
 import com.pulse.ui.designsystem.PulseTimePickerDialog
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -75,7 +76,6 @@ import java.util.UUID
 
 private enum class QuickExpandPanel {
     NONE,
-    DURATION,
     PRIORITY,
     SUBJECT,
     RECURRENCE,
@@ -138,6 +138,7 @@ fun TaskEditorSheet(
     var expandedPanel by remember { mutableStateOf(QuickExpandPanel.NONE) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var showDurationPicker by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     val todayStr = remember { LocalDate.now().toString() }
@@ -315,9 +316,10 @@ fun TaskEditorSheet(
                     label = { Text(scheduledTime?.toPersianDigits() ?: "ساعت") },
                 )
                 FilterChip(
-                    selected = expandedPanel == QuickExpandPanel.DURATION,
+                    selected = showDurationPicker,
                     onClick = {
-                        expandedPanel = if (expandedPanel == QuickExpandPanel.DURATION) QuickExpandPanel.NONE else QuickExpandPanel.DURATION
+                        expandedPanel = QuickExpandPanel.NONE
+                        showDurationPicker = true
                     },
                     leadingIcon = { Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(15.dp)) },
                     label = { Text(estimatedMinutes.toPersianDurationCompact()) },
@@ -372,17 +374,6 @@ fun TaskEditorSheet(
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (expandedPanel) {
-                            QuickExpandPanel.DURATION -> {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf(15, 25, 45, 60, 90, 120).forEach { m ->
-                                        FilterChip(
-                                            selected = estimatedMinutes == m,
-                                            onClick = { manualMinutes = true; estimatedMinutes = m; expandedPanel = QuickExpandPanel.NONE },
-                                            label = { Text(m.toPersianDurationCompact()) },
-                                        )
-                                    }
-                                }
-                            }
                             QuickExpandPanel.PRIORITY -> {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf(
@@ -602,6 +593,17 @@ fun TaskEditorSheet(
             onClear = {
                 manualTime = true
                 scheduledTime = null
+            },
+        )
+    }
+
+    if (showDurationPicker) {
+        PulseDurationPickerDialog(
+            initialMinutes = estimatedMinutes,
+            onDismiss = { showDurationPicker = false },
+            onConfirm = { picked ->
+                manualMinutes = true
+                estimatedMinutes = picked
             },
         )
     }

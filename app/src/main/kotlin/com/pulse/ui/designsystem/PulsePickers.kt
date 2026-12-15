@@ -34,10 +34,12 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,6 +66,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pulse.domain.date.JalaliCalendar
 import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianDuration
+import com.pulse.domain.text.toPersianDurationCompact
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.math.PI
@@ -690,5 +694,190 @@ fun PulseDatePickerDialog(
                 )
             }
         }
+    }
+}
+
+/**
+ * Minimal, sleek duration picker dialog with smooth Slider scrubbing, 1-minute & 5-minute fine
+ * steppers (1..360 min), and 1-tap quick preset pills.
+ */
+@Composable
+fun PulseDurationPickerDialog(
+    initialMinutes: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+    title: String = "مدت زمان تخمینی",
+) {
+    val view = LocalView.current
+    val cs = MaterialTheme.colorScheme
+    var minutes by remember { mutableIntStateOf(initialMinutes.coerceIn(1, 360)) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .widthIn(max = 380.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = cs.surfaceContainerLow,
+            tonalElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            tint = cs.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Surface(
+                        onClick = onDismiss,
+                        shape = CircleShape,
+                        color = cs.surfaceContainerHigh,
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Close, contentDescription = "بستن", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+
+                // Minimal centered readout with +/- steppers
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = cs.primaryContainer.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DurationStepChip("-۵") { minutes = (minutes - 5).coerceAtLeast(1) }
+                            DurationStepChip("-۱") { minutes = (minutes - 1).coerceAtLeast(1) }
+                        }
+                        Text(
+                            text = minutes.toPersianDuration(),
+                            style = MaterialTheme.typography.headlineSmall.tabular,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onPrimaryContainer,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DurationStepChip("+۱") { minutes = (minutes + 1).coerceAtMost(360) }
+                            DurationStepChip("+۵") { minutes = (minutes + 5).coerceAtMost(360) }
+                        }
+                    }
+                }
+
+                // Smooth slider (5..240 minutes in 5m increments)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Slider(
+                        value = minutes.coerceIn(5, 240).toFloat(),
+                        onValueChange = { raw ->
+                            val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(5, 240)
+                            if (snapped != minutes) {
+                                minutes = snapped
+                            }
+                        },
+                        valueRange = 5f..240f,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("۵ د", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                        Text("۱ ساعت", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                        Text("۲ ساعت", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                        Text("۴ ساعت", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                    }
+                }
+
+                // Quick 1-tap preset pills
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(10, 15, 25, 45, 60, 90, 120).forEach { preset ->
+                        FilterChip(
+                            selected = minutes == preset,
+                            onClick = {
+                                PulseHaptics.tap(view)
+                                minutes = preset
+                            },
+                            label = { Text(preset.toPersianDurationCompact(), maxLines = 1) },
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("انصراف")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            PulseHaptics.tap(view)
+                            onConfirm(minutes)
+                            onDismiss()
+                        },
+                        shape = CircleShape,
+                    ) {
+                        Text("تایید")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DurationStepChip(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val view = LocalView.current
+    Surface(
+        onClick = {
+            PulseHaptics.tap(view)
+            onClick()
+        },
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.tabular,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+        )
     }
 }
