@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pulse</string>
-    <string name="app_name_public">پالس</string>
-    <string name="app_name_personal">پالس (شخصی)</string>
+    <string name="app_name_public">Pulse</string>
+    <string name="app_name_personal">Pulse Personal</string>
     <string name="shortcut_snap_error">ثبت سریع کارت مرور</string>
     <string name="notif_review_title">جعبه مرور پالس</string>
     <string name="notif_review_body">امروز %1$s مورد منتظر مرور است.</string>
