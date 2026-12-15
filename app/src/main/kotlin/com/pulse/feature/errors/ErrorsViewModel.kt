@@ -4,10 +4,14 @@ import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.pulse.core.mvi.BaseViewModel
 import com.pulse.data.sync.PulseRepository
-import com.pulse.domain.engine.DailyPlanEngine
+import com.pulse.domain.date.JalaliCalendar
+import com.pulse.domain.engine.RecurrenceEngine
 import com.pulse.domain.model.AppError
 import com.pulse.domain.model.ErrorCard
 import com.pulse.domain.model.ReviewRating
+import com.pulse.domain.model.StudyItem
+import com.pulse.domain.model.TaskPriority
+import com.pulse.domain.text.toPersianDigits
 import com.pulse.system.ErrorAttachmentStore
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
@@ -18,7 +22,10 @@ import java.util.UUID
 data class ErrorsUiState(
     val dueCards: List<ErrorCard> = emptyList(),
     val allCards: List<ErrorCard> = emptyList(),
-    val defaultSubject: String = "Neurology",
+    val availableSubjects: List<String> = emptyList(),
+    val reviewItems: List<StudyItem> = emptyList(),
+    val allStudyItems: List<StudyItem> = emptyList(),
+    val defaultSubject: String = "عمومی",
     val isCaptureOpen: Boolean = false,
 )
 
@@ -33,6 +40,8 @@ sealed interface ErrorsIntent {
     data class Review(val card: ErrorCard, val rating: ReviewRating) : ErrorsIntent
     data class Delete(val card: ErrorCard) : ErrorsIntent
     data class Restore(val card: ErrorCard) : ErrorsIntent
+    data class ToggleItemReviewMode(val item: StudyItem, val enabled: Boolean) : ErrorsIntent
+    data class ScheduleNextSpacedReview(val item: StudyItem, val intervalDays: Int) : ErrorsIntent
 }
 
 sealed interface ErrorsEffect {
@@ -49,21 +58,27 @@ class ErrorsViewModel(
     init {
         combine(
             repository.activeErrorCards,
-            repository.planManifest,
-            repository.taskProgressMap,
-            repository.dayOverridesMap,
-        ) { cards, manifest, progress, overrides ->
+            repository.subjects,
+            repository.studyItems,
+        ) { cards, subjects, items ->
             val today = LocalDate.now()
             val todayIso = today.toString()
             val due = cards.filter { it.dueDate <= todayIso }
-            val activeSubject = manifest?.let {
-                DailyPlanEngine.computeDayView(today, it, progress, overrides, false)
-                    .allTasksForDay.firstOrNull()?.subject
-            } ?: "Neurology"
+            val subjectById = subjects.associateBy { it.id }
+            val activeSubject = items
+                .firstOrNull { RecurrenceEngine.occursOn(it, today) }
+                ?.subjectId
+                ?.let { subjectById[it]?.name }
+            val available = subjects.filter { !it.isArchived }.map { it.name }.distinct()
+            val activeItems = items.filter { it.deletedAt == null && !it.isArchived }
+            val reviewTasks = activeItems.filter { it.isReviewItem }
             state.value.copy(
                 dueCards = due,
                 allCards = cards,
-                defaultSubject = activeSubject,
+                availableSubjects = available,
+                reviewItems = reviewTasks,
+                allStudyItems = activeItems,
+                defaultSubject = activeSubject ?: available.firstOrNull() ?: "عمومی",
             )
         }.onEach { updateState { it } }.launchIn(viewModelScope)
     }
@@ -95,10 +110,49 @@ class ErrorsViewModel(
             }
             is ErrorsIntent.Delete -> launchGuarded {
                 repository.deleteErrorCard(intent.card)
-                emitEffect(ErrorsEffect.ShowUndo("کارت خطا حذف شد", ErrorsIntent.Restore(intent.card)))
+                emitEffect(ErrorsEffect.ShowUndo("کارت مرور حذف شد", ErrorsIntent.Restore(intent.card)))
             }
             is ErrorsIntent.Restore -> launchGuarded {
                 repository.restoreErrorCard(intent.card)
+            }
+            is ErrorsIntent.ToggleItemReviewMode -> launchGuarded {
+                repository.upsertStudyItem(
+                    intent.item.copy(
+                        isReviewItem = intent.enabled,
+                        updatedAt = System.currentTimeMillis(),
+                    ),
+                )
+                emitEffect(
+                    ErrorsEffect.ShowMessage(
+                        if (intent.enabled) "وظیفه به جعبه مرور اضافه شد" else "از جعبه مرور خارج شد",
+                    ),
+                )
+            }
+            is ErrorsIntent.ScheduleNextSpacedReview -> launchGuarded {
+                val targetDate = LocalDate.now().plusDays(intent.intervalDays.toLong())
+                val now = System.currentTimeMillis()
+                val cleanTitle = intent.item.title.removePrefix("مرور: ").trim()
+                val scheduled = StudyItem(
+                    id = "rev-${UUID.randomUUID()}",
+                    subjectId = intent.item.subjectId,
+                    title = "مرور: $cleanTitle",
+                    notes = intent.item.notes,
+                    estimatedMinutes = intent.item.estimatedMinutes.coerceAtMost(30).coerceAtLeast(10),
+                    priority = TaskPriority.NORMAL,
+                    scheduledDate = targetDate.toString(),
+                    scheduledTime = intent.item.scheduledTime,
+                    isReviewItem = true,
+                    createdAt = now,
+                    updatedAt = now,
+                )
+                repository.upsertStudyItem(scheduled)
+                if (!intent.item.isReviewItem) {
+                    repository.upsertStudyItem(intent.item.copy(isReviewItem = true, updatedAt = now))
+                }
+                val jalali = JalaliCalendar.formatShort(targetDate)
+                emitEffect(
+                    ErrorsEffect.ShowMessage("مرور برای ${intent.intervalDays.toPersianDigits()} روز بعد ($jalali) در برنامه ثبت شد"),
+                )
             }
         }
     }

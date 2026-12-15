@@ -1,43 +1,63 @@
 package com.pulse.feature.today
 
+import com.pulse.data.preferences.PulseSettings
+import com.pulse.data.sync.SyncStatus
 import com.pulse.domain.date.JalaliCalendar
-import com.pulse.domain.engine.BacklogRecommendation
+import com.pulse.domain.engine.ResolvedStudyOccurrence
 import com.pulse.domain.model.AppError
-import com.pulse.domain.model.PlanDay
-import com.pulse.domain.model.StudyTask
-import com.pulse.domain.model.TaskProgress
+import com.pulse.domain.model.ExternalCalendarEvent
+import com.pulse.domain.model.GoalEvent
+import com.pulse.domain.model.StudyItem
+import com.pulse.domain.model.Subject
 import com.pulse.system.TimerServiceState
 import java.time.LocalDate
+
+data class TodayDayMarker(
+    val plannedMinutes: Int = 0,
+    val completedMinutes: Int = 0,
+    val completedCount: Int = 0,
+    val totalCount: Int = 0,
+    val examTitle: String? = null,
+)
 
 data class TodayUiState(
     val selectedDate: LocalDate = LocalDate.now(),
     val jalaliHeader: String = JalaliCalendar.formatShort(LocalDate.now()),
     val dayNumber: Int? = null,
+    val totalPlanDays: Int = 0,
     val phaseTitle: String = "",
     val examBanner: String? = null,
     val nextExamCountdown: String? = null,
     val floorShieldOnly: Boolean = false,
     val showCompleted: Boolean = false,
-    val tasks: List<StudyTask> = emptyList(),
-    val upNextTask: StudyTask? = null,
-    val backlogTasks: List<StudyTask> = emptyList(),
-    val backlogRecommendations: List<BacklogRecommendation> = emptyList(),
-    val backlogCandidateDays: List<PlanDay> = emptyList(),
-    val allDays: List<PlanDay> = emptyList(),
-    val progressMap: Map<Int, TaskProgress> = emptyMap(),
+    val occurrences: List<ResolvedStudyOccurrence> = emptyList(),
+    val upNextOccurrence: ResolvedStudyOccurrence? = null,
+    val overdueOccurrences: List<ResolvedStudyOccurrence> = emptyList(),
+    val inboxCount: Int = 0,
+    val subjects: List<Subject> = emptyList(),
+    val goals: List<GoalEvent> = emptyList(),
     val completedMinutes: Int = 0,
     val totalMinutes: Int = 0,
     val completedFloorMinutes: Int = 0,
     val totalFloorMinutes: Int = 0,
+    val dailyCapMinutes: Int = 240,
     val isFloorComplete: Boolean = false,
+    val isDemoMode: Boolean = false,
+    val showOnboarding: Boolean = false,
+    val enablePrivateSync: Boolean = false,
     val timer: TimerServiceState = TimerServiceState(),
+    val ambientNoiseMode: String = "off",
     val isLoading: Boolean = true,
     /** Real calendar today (rolls over at midnight). */
     val today: LocalDate = LocalDate.now(),
-    /** Whether the selected day has any planned/moved tasks at all (rest day vs. all done). */
+    /** Whether the selected day has any planned/recurring items at all. */
     val hasTasksForDay: Boolean = false,
     val weekStrip: List<WeekDayChip> = emptyList(),
-    val sync: com.pulse.data.sync.SyncStatus = com.pulse.data.sync.SyncStatus(),
+    val calendarDays: Map<String, TodayDayMarker> = emptyMap(),
+    val calendarEvents: List<ExternalCalendarEvent> = emptyList(),
+    val calendarEventDates: Set<String> = emptySet(),
+    val settings: PulseSettings = PulseSettings(),
+    val sync: SyncStatus = SyncStatus(),
 ) {
     val isToday: Boolean get() = selectedDate == today
     val progressFraction: Float
@@ -48,43 +68,71 @@ sealed interface TodayIntent {
     data class ShiftDay(val deltaDays: Long) : TodayIntent
     data object JumpToToday : TodayIntent
     data class SelectDate(val date: LocalDate) : TodayIntent
-    /** Undo of one or more moves: (sourceDate ISO, taskId). */
-    data class UndoMoves(val moves: List<Pair<String, Int>>) : TodayIntent
     data object ToggleFloorShield : TodayIntent
     data object ToggleShowCompleted : TodayIntent
-    data class ToggleTask(val taskId: Int, val completed: Boolean) : TodayIntent
-    data class MoveTaskToDate(val task: StudyTask, val targetDate: String) : TodayIntent
-    data object PullBacklogToToday : TodayIntent
-    data class ApplyBacklogDecisions(val decisions: List<BacklogDecision>) : TodayIntent
-    data class UndoBacklogDecisions(
-        val moves: List<Pair<String, Int>>,
-        val completedTaskIds: List<Int>,
+    data class ToggleItem(
+        val itemId: String,
+        val occurrenceKey: String,
+        val completed: Boolean,
     ) : TodayIntent
-    data class StartFocus(val task: StudyTask, val customMinutes: Int? = null) : TodayIntent
+    data class MoveItemToDate(val itemId: String, val targetDate: String?) : TodayIntent
+    data class UndoItemMoves(val moves: List<Pair<String, String?>>) : TodayIntent
+    data class SaveStudyItem(val item: StudyItem) : TodayIntent
+    data class DeleteStudyItem(val itemId: String) : TodayIntent
+    data class SaveSubject(val subject: Subject) : TodayIntent
+    data class SaveGoal(val goal: GoalEvent) : TodayIntent
+    data object PullBacklogToToday : TodayIntent
+    data class ApplyBacklogDecisions(val decisions: List<UniversalBacklogDecision>) : TodayIntent
+    data class UndoBacklogDecisions(
+        val moves: List<Pair<String, String?>>,
+        val completedItems: List<Pair<String, String>>,
+    ) : TodayIntent
+    data class StartFocus(
+        val occurrence: ResolvedStudyOccurrence,
+        val customMinutes: Int? = null,
+    ) : TodayIntent
+    data class StartPomodoro(
+        val occurrence: ResolvedStudyOccurrence? = null,
+        val workMinutes: Int = 25,
+        val shortBreakMinutes: Int = 5,
+        val longBreakMinutes: Int = 15,
+        val totalRounds: Int = 4,
+    ) : TodayIntent
+    data object SkipBreak : TodayIntent
     data object TogglePauseTimer : TodayIntent
+    data object Add1MinTimer : TodayIntent
     data object Add5MinTimer : TodayIntent
     data object FinishTimer : TodayIntent
+    data object CancelTimer : TodayIntent
+    data class SetAmbientNoise(val mode: String) : TodayIntent
     data object SyncNow : TodayIntent
+    data class SetDemoMode(val enabled: Boolean) : TodayIntent
+    data object CompleteOnboarding : TodayIntent
+    data class OnboardingSetDarkMode(val mode: String) : TodayIntent
+    data class OnboardingSetAccentPreset(val preset: String) : TodayIntent
+    data class OnboardingSetReviewBox(val enabled: Boolean) : TodayIntent
+    data class OnboardingSetCalendarSync(val enabled: Boolean) : TodayIntent
 }
 
 sealed interface TodayEffect {
     data object PlayFloorCelebrationHaptic : TodayEffect
-    data class OpenTimer(val taskId: Int) : TodayEffect
+    data class OpenTimer(val itemId: String?) : TodayEffect
     data class ShowMessage(val text: String) : TodayEffect
     data class ShowUndo(val text: String, val undo: TodayIntent) : TodayEffect
     data class ShowError(val error: AppError) : TodayEffect
 }
 
-/** Per-task user decision inside the Smart Backlog Recovery sheet. */
-sealed interface BacklogDecision {
-    val task: StudyTask
-    data class Move(
-        override val task: StudyTask,
-        val sourceDate: String,
-        val targetDate: String,
-    ) : BacklogDecision
+sealed interface UniversalBacklogDecision {
+    val occurrence: ResolvedStudyOccurrence
 
-    data class MarkDone(override val task: StudyTask) : BacklogDecision
+    data class Move(
+        override val occurrence: ResolvedStudyOccurrence,
+        val targetDate: String,
+    ) : UniversalBacklogDecision
+
+    data class MarkDone(
+        override val occurrence: ResolvedStudyOccurrence,
+    ) : UniversalBacklogDecision
 }
 
 /** One cell of the Saturday-first week strip. */
@@ -97,4 +145,6 @@ data class WeekDayChip(
     val hasTasks: Boolean,
     val isToday: Boolean,
     val isSelected: Boolean,
+    val isRedDay: Boolean = false,
+    val holidayTitle: String? = null,
 )

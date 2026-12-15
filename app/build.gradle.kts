@@ -19,6 +19,31 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "edition"
+
+    productFlavors {
+        create("public") {
+            dimension = "edition"
+            applicationId = "com.pulse.study"
+            buildConfigField("boolean", "ENABLE_PRIVATE_SYNC", "false")
+            buildConfigField("boolean", "ENABLE_MEDOFAST", "false")
+            buildConfigField("boolean", "SEED_PERSONAL_PLAN", "false")
+            buildConfigField("String", "DEFAULT_WORKER_URL", "\"\"")
+            manifestPlaceholders["appName"] = "@string/app_name_public"
+        }
+        create("personal") {
+            dimension = "edition"
+            applicationId = "com.pulse.study"
+            applicationIdSuffix = ".personal"
+            versionNameSuffix = "-personal"
+            buildConfigField("boolean", "ENABLE_PRIVATE_SYNC", "true")
+            buildConfigField("boolean", "ENABLE_MEDOFAST", "true")
+            buildConfigField("boolean", "SEED_PERSONAL_PLAN", "true")
+            buildConfigField("String", "DEFAULT_WORKER_URL", "\"https://pulse-study-private.pages.dev\"")
+            manifestPlaceholders["appName"] = "@string/app_name_personal"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -30,6 +55,8 @@ android {
         }
         create("preview") {
             initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
             isDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
@@ -49,6 +76,20 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+
+    sourceSets {
+        getByName("androidTest") {
+            assets.srcDirs("$projectDir/schemas")
+        }
+        getByName("test") {
+            assets.srcDirs("$projectDir/schemas")
+        }
+    }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.incremental", "true")
 }
 
 kotlin {

@@ -1,10 +1,11 @@
 package com.pulse.system
 
-import com.pulse.R
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.pulse.R
 import com.pulse.data.sync.PulseRepository
-import com.pulse.domain.engine.DailyPlanEngine
+import com.pulse.domain.engine.UniversalPlanEngine
+import com.pulse.domain.model.TaskPriority
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,23 +36,29 @@ class PulseQuickTileService : TileService() {
             return
         }
         scope.launch {
-            val manifest = repository.planManifest.first() ?: return@launch
-            val progress = repository.taskProgressMap.first()
+            val today = LocalDate.now()
+            val items = repository.studyItems.first()
+            val completions = repository.completionsMap.first()
+            val subjects = repository.subjects.first().associateBy { it.id }
             val overrides = repository.dayOverridesMap.first()
-            val dayView = DailyPlanEngine.computeDayView(
-                targetDate = LocalDate.now(),
-                manifest = manifest,
-                progress = progress,
-                overrides = overrides,
-                floorShieldOnly = true,
+            val dayView = UniversalPlanEngine.computeDaySnapshot(
+                date = today,
+                items = items,
+                completions = completions,
+                subjects = subjects,
+                dayOverride = overrides[today.toString()],
             )
-            val nextFloor = dayView.visibleTasks.firstOrNull { progress[it.id]?.completed != true }
+            val next = dayView.scheduledItems
+                .firstOrNull { !it.done && it.item.priority == TaskPriority.ESSENTIAL }
+                ?: dayView.scheduledItems.firstOrNull { !it.done }
             FocusTimerService.start(
                 context = this@PulseQuickTileService,
-                taskId = nextFloor?.id,
-                title = nextFloor?.title ?: getString(R.string.tile_default_title),
-                subject = nextFloor?.subject ?: "Focus",
-                minutes = 25,
+                taskId = next?.item?.legacyTaskId,
+                title = next?.item?.title ?: getString(R.string.tile_default_title),
+                subject = next?.subject?.name ?: "تمرکز",
+                minutes = next?.item?.estimatedMinutes?.coerceAtLeast(1) ?: 25,
+                itemId = next?.item?.id,
+                occurrenceKey = next?.occurrenceKey,
             )
             qsTile?.apply {
                 state = Tile.STATE_ACTIVE

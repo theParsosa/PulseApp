@@ -107,3 +107,7 @@ val PulseTypography = Typography(
         lineHeight = 14.sp,
     ),
 )
+
+/** Apply tabular numerals (`tnum`) so live timers and counters do not jitter horizontally. */
+val TextStyle.tabular: TextStyle
+    get() = copy(fontFeatureSettings = "tnum")

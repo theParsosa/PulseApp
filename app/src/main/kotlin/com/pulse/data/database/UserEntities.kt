@@ -34,6 +34,7 @@ data class StudySessionEntity(
     val endedAt: Long,
     val updatedAt: Long,
     val deletedAt: Long? = null,
+    val itemId: String? = null,
 )
 
 @Entity(tableName = "error_cards")
@@ -49,6 +50,7 @@ data class ErrorCardEntity(
     val dueDate: String,
     val updatedAt: Long,
     val deletedAt: Long? = null,
+    val subjectId: String? = null,
 )
 
 @Entity(tableName = "mock_results")

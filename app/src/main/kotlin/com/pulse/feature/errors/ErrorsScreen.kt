@@ -22,10 +22,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Flip
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -60,6 +70,7 @@ import com.pulse.domain.text.toPersianSubject
 import com.pulse.system.ErrorAttachmentStore
 import com.pulse.ui.designsystem.RollingCounter
 import com.pulse.ui.designsystem.reveal
+import com.pulse.ui.designsystem.segmentedItemShape
 import com.pulse.ui.designsystem.springClick
 
 @Composable
@@ -68,15 +79,19 @@ fun ErrorsRoute(
     attachmentStore: ErrorAttachmentStore,
     onShowMessage: (String) -> Unit,
     onShowUndo: (String, () -> Unit) -> Unit = { text, _ -> onShowMessage(text) },
+    embedded: Boolean = false,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showAll by remember { mutableStateOf(false) }
     var selectedSubject by remember { mutableStateOf<String?>(null) }
     // G15: snapshot of due-card ids for the one-at-a-time review session; null = list mode.
     var reviewQueue by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var showPickTaskSheet by remember { mutableStateOf(false) }
 
     val baseList = if (showAll) state.allCards else state.dueCards
-    val subjects = remember(state.allCards) { state.allCards.map { it.subject }.distinct() }
+    val subjects = remember(state.allCards, state.availableSubjects) {
+        (state.availableSubjects + state.allCards.map { it.subject }).distinct()
+    }
     val visibleCards = remember(baseList, selectedSubject) {
         if (selectedSubject == null) baseList else baseList.filter { it.subject == selectedSubject }
     }
@@ -109,20 +124,27 @@ fun ErrorsRoute(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .then(if (embedded) Modifier else Modifier.statusBarsPadding()),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = if (embedded) 4.dp else 12.dp,
+            bottom = 112.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item(key = "header") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("جعبه خطا و مرور SM-2", style = MaterialTheme.typography.headlineSmall)
+                    Text("جعبه مرور", style = MaterialTheme.typography.headlineSmall)
                     RollingCounter(
-                        text = "${state.dueCards.size.toPersianDigits()} سررسید امروز · کل: ${state.allCards.size.toPersianDigits()}",
+                        text = "${state.reviewItems.size.toPersianDigits()} وظیفه مروری · ${state.dueCards.size.toPersianDigits()} کارت سررسید",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -132,13 +154,109 @@ fun ErrorsRoute(
                 ) {
                     Icon(Icons.Rounded.AddAPhoto, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("ثبت خطا")
+                    Text("کارت جدید")
                 }
             }
         }
 
+        // Review Tasks Section (Spaced-repetition scheduling directly onto daily plan)
+        item(key = "review-tasks-header") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Rounded.Style, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text("وظایف مروری", style = MaterialTheme.typography.titleMedium)
+                }
+                TextButton(onClick = { showPickTaskSheet = true }) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("افزودن وظیفه")
+                }
+            }
+        }
+
+        if (state.reviewItems.isEmpty()) {
+            item(key = "review-tasks-empty") {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                ) {
+                    Text(
+                        text = "هر وظیفه‌ای را که می‌خواهی در فواصل منظم مرور کنی از بالا انتخاب کن تا بتوانی با یک ضربه در روزهای آینده زمان‌بندی‌اش کنی.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+        } else {
+            itemsIndexed(
+                items = state.reviewItems,
+                key = { _, item -> "revitem-${item.id}" },
+            ) { idx, item ->
+                Surface(
+                    shape = segmentedItemShape(idx, state.reviewItems.size, outer = 20.dp, inner = 6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = item.title.bidiIsolate(),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { viewModel.onIntent(ErrorsIntent.ToggleItemReviewMode(item, false)) },
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(Icons.Rounded.Close, contentDescription = "حذف از جعبه مرور", modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(1, 3, 7, 14, 30).forEach { days ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { viewModel.onIntent(ErrorsIntent.ScheduleNextSpacedReview(item, days)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                                    label = { Text("${days.toPersianDigits()} روز بعد") },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "rev-spacer") { Spacer(Modifier.height(10.dp)) }
+        }
+
         item(key = "filters") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 10.dp),
+            ) {
                 item {
                     FilterChip(
                         selected = !showAll,
@@ -167,7 +285,9 @@ fun ErrorsRoute(
             item(key = "review-cta") {
                 Button(
                     onClick = { reviewQueue = ArrayList(reviewTargets.map { it.id }) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
@@ -189,10 +309,10 @@ fun ErrorsRoute(
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("کارت خطایی برای این فیلتر نیست", style = MaterialTheme.typography.titleMedium)
+                        Text("کارت مروری در این فیلتر نیست", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "با دکمه «ثبت خطا» یا میانبر Snap & Tag عکس یا نکته تست‌های غلطت را اضافه کن.",
+                            "با «کارت جدید» یا «افزودن وظیفه» موارد مروری خود را اضافه کن.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -201,10 +321,15 @@ fun ErrorsRoute(
             }
         }
 
-        itemsIndexed(visibleCards, key = { _, card -> card.id }) { idx, card ->
+        itemsIndexed(
+            items = visibleCards,
+            key = { _, card -> card.id },
+            contentType = { _, _ -> "error-card" },
+        ) { idx, card ->
             var pendingDelete by remember { mutableStateOf(false) }
             FlipErrorCard(
                 card = card,
+                shape = segmentedItemShape(idx, visibleCards.size),
                 attachmentStore = attachmentStore,
                 onReview = { rating -> viewModel.onIntent(ErrorsIntent.Review(card, rating)) },
                 onDelete = { pendingDelete = true },
@@ -244,11 +369,72 @@ fun ErrorsRoute(
             },
         )
     }
+
+    if (showPickTaskSheet) {
+        val candidates = remember(state.allStudyItems) {
+            state.allStudyItems.filter { !it.isReviewItem }
+        }
+        PickTaskForReviewSheet(
+            candidates = candidates,
+            onPick = { item ->
+                viewModel.onIntent(ErrorsIntent.ToggleItemReviewMode(item, true))
+                showPickTaskSheet = false
+            },
+            onDismiss = { showPickTaskSheet = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PickTaskForReviewSheet(
+    candidates: List<com.pulse.domain.model.StudyItem>,
+    onPick: (com.pulse.domain.model.StudyItem) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("انتخاب وظیفه برای جعبه مرور", style = MaterialTheme.typography.titleLarge)
+            if (candidates.isEmpty()) {
+                Text(
+                    text = "همه وظایف فعلی در جعبه مرور هستند یا هنوز وظیفه‌ای نساخته‌اید.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                candidates.take(20).forEachIndexed { idx, item ->
+                    Surface(
+                        onClick = { onPick(item) },
+                        shape = segmentedItemShape(idx, candidates.take(20).size, outer = 16.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(item.title.bidiIsolate(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text("افزودن", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
 }
 
 @Composable
 private fun FlipErrorCard(
     card: ErrorCard,
+    shape: Shape,
     attachmentStore: ErrorAttachmentStore,
     onReview: (ReviewRating) -> Unit,
     onDelete: () -> Unit,
@@ -269,7 +455,7 @@ private fun FlipErrorCard(
                 cameraDistance = 12f * density
             }
             .springClick { flipped = !flipped },
-        shape = RoundedCornerShape(24.dp),
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = if (flipped) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         ),

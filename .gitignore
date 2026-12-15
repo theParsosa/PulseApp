@@ -7,3 +7,6 @@ local.properties
 captures/
 *.jks
 *.keystore
+*.apk
+personal_plan_backup.json
+UNIVERSAL_PULSE_FRONTIER_BRIEF.md

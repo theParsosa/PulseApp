@@ -4,17 +4,18 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import kotlinx.coroutines.delay
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.runtime.produceState
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material.icons.rounded.SyncProblem
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.CloudDone
 import com.pulse.data.sync.SyncStatus
 import com.pulse.data.sync.SyncPhase
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.util.lerp
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -36,14 +37,37 @@ import android.os.Build
 import android.content.pm.PackageManager
 import android.Manifest
 import com.pulse.ui.designsystem.swipeRowActionsSemantics
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.pointer.pointerInput
+import com.pulse.ui.designsystem.LocalCalmMotion
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ripple
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,6 +81,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.foundation.layout.width
@@ -69,7 +97,6 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -90,6 +117,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -100,26 +128,61 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.pulse.domain.model.StudyTask
-import com.pulse.domain.model.StudyTier
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.FloatingActionButton
+import com.pulse.domain.engine.ResolvedStudyOccurrence
+import com.pulse.domain.model.StudyItem
+import com.pulse.domain.model.TaskPriority
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.domain.text.toPersianDuration
 import com.pulse.domain.text.toPersianDurationCompact
-import com.pulse.domain.text.toPersianPhaseTitle
-import com.pulse.domain.text.toPersianSubject
-import com.pulse.domain.text.toPersianTaskTitle
+import com.pulse.feature.ai.AiAssistantSheet
+import com.pulse.feature.ai.AiAssistantViewModel
+import com.pulse.feature.common.SubjectManagerSheet
+import com.pulse.feature.common.TaskEditorSheet
+import com.pulse.feature.common.WelcomeOnboardingSheet
+import com.pulse.feature.common.subjectPaletteFor
+import com.pulse.ui.designsystem.BentoStatTile
+import com.pulse.ui.designsystem.CalendarDayUiMarker
+import com.pulse.ui.designsystem.CelebrationBurst
+import com.pulse.ui.designsystem.HeroFactChip
+import com.pulse.ui.designsystem.JalaliMonthCalendar
 import com.pulse.ui.designsystem.MorphBlob
 import com.pulse.ui.designsystem.PulseHaptics
 import com.pulse.ui.designsystem.RollingCounter
+import com.pulse.ui.designsystem.StatusPill
+import com.pulse.ui.designsystem.StudyStoryData
+import com.pulse.ui.designsystem.StudyStorySheet
 import com.pulse.ui.designsystem.SwipeRow
+import com.pulse.ui.designsystem.expressiveMotif
+import com.pulse.ui.designsystem.rememberSegmentedItemShape
 import com.pulse.ui.designsystem.reveal
+import com.pulse.ui.designsystem.segmentedItemShape
 import com.pulse.ui.designsystem.springClick
+import com.pulse.ui.designsystem.tabular
 import java.time.LocalDate
+import java.time.LocalTime
 
 @Composable
 fun TodayRoute(
@@ -146,7 +209,7 @@ fun TodayRoute(
     }
     val dispatch: (TodayIntent) -> Unit = remember(viewModel, notifPermission) {
         { intent ->
-            val needsPermission = intent is TodayIntent.StartFocus &&
+            val needsPermission = (intent is TodayIntent.StartFocus || intent is TodayIntent.StartPomodoro) &&
                 !askedNotif[0] &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -165,7 +228,7 @@ fun TodayRoute(
         viewModel.effects.collect { effect ->
             when (effect) {
                 TodayEffect.PlayFloorCelebrationHaptic -> PulseHaptics.floorCelebration(view)
-                is TodayEffect.OpenTimer -> onOpenTimer(effect.taskId)
+                is TodayEffect.OpenTimer -> onOpenTimer(effect.itemId?.hashCode() ?: -1)
                 is TodayEffect.ShowMessage -> onShowMessage(effect.text)
                 is TodayEffect.ShowUndo -> onShowUndo(effect.text) { viewModel.onIntent(effect.undo) }
                 is TodayEffect.ShowError -> onShowMessage(effect.error.userMessageFa)
@@ -179,6 +242,7 @@ fun TodayRoute(
         openTimerTaskId = openTimerTaskId,
         onIntent = dispatch,
         onOpenSettings = onOpenSettings,
+        onShowMessage = onShowMessage,
     )
 }
 
@@ -190,17 +254,27 @@ fun TodayScreen(
     openTimerTaskId: Int?,
     onIntent: (TodayIntent) -> Unit,
     onOpenSettings: () -> Unit,
+    onShowMessage: (String) -> Unit = {},
 ) {
-    var sheetTask by remember { mutableStateOf<StudyTask?>(null) }
+    var sheetOccurrence by remember { mutableStateOf<ResolvedStudyOccurrence?>(null) }
+    var showTaskEditor by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<StudyItem?>(null) }
+    var showSubjectManager by remember { mutableStateOf(false) }
     var showBacklogSheet by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val weekExpandProgress = remember { Animatable(0f) }
+    var dragRangePx by remember { mutableIntStateOf(420) }
+    var showPomodoroSheet by remember { mutableStateOf(false) }
+    var showStorySheet by remember { mutableStateOf(false) }
+    var showAiSheet by remember { mutableStateOf(false) }
     // G10: which play button launched the timer, so only that one morphs into the ring.
     var focusOrigin by rememberSaveable { mutableStateOf(FOCUS_FROM_ROW) }
 
-    val pendingTasks = remember(state.tasks, state.progressMap) {
-        state.tasks.filter { state.progressMap[it.id]?.completed != true }
+    val pendingOccurrences = remember(state.occurrences) {
+        state.occurrences.filter { !it.done }
     }
-    val completedTasks = remember(state.tasks, state.progressMap) {
-        state.tasks.filter { state.progressMap[it.id]?.completed == true }
+    val completedOccurrences = remember(state.occurrences) {
+        state.occurrences.filter { it.done }
     }
 
     val glowColor = if (state.isFloorComplete) {
@@ -230,26 +304,155 @@ fun TodayScreen(
                 .fillMaxSize()
                 .statusBarsPadding(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item(key = "header") {
-                TodayHeaderRow(state = state, onIntent = onIntent, onOpenSettings = onOpenSettings)
+                TodayHeaderRow(
+                    state = state,
+                    onIntent = onIntent,
+                    onOpenPomodoro = { showPomodoroSheet = true },
+                    onOpenAi = { showAiSheet = true },
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
             }
             if (state.weekStrip.isNotEmpty()) {
                 item(key = "week") {
-                    WeekStrip(days = state.weekStrip, onIntent = onIntent)
+                    val calendarMarkers = remember(state.calendarDays) {
+                        state.calendarDays.mapValues { (dateKey, m) ->
+                            CalendarDayUiMarker(
+                                dateKey = dateKey,
+                                plannedMinutes = m.plannedMinutes,
+                                completedMinutes = m.completedMinutes,
+                                completedCount = m.completedCount,
+                                totalCount = m.totalCount,
+                                isExamDay = m.examTitle != null,
+                                examTitle = m.examTitle,
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                            .clipToBounds()
+                            .pointerInput(dragRangePx) {
+                                val effectiveRange = dragRangePx.coerceAtLeast(180).toFloat()
+                                detectVerticalDragGestures(
+                                    onVerticalDrag = { _, dragAmount ->
+                                        val next = (weekExpandProgress.value + dragAmount / effectiveRange)
+                                            .coerceIn(0f, 1f)
+                                        scope.launch { weekExpandProgress.snapTo(next) }
+                                    },
+                                    onDragEnd = {
+                                        val target = if (weekExpandProgress.value >= 0.4f) 1f else 0f
+                                        scope.launch {
+                                            weekExpandProgress.animateTo(
+                                                targetValue = target,
+                                                animationSpec = spring(dampingRatio = 0.85f, stiffness = 380f),
+                                            )
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        val target = if (weekExpandProgress.value >= 0.4f) 1f else 0f
+                                        scope.launch {
+                                            weekExpandProgress.animateTo(
+                                                targetValue = target,
+                                                animationSpec = spring(dampingRatio = 0.85f, stiffness = 380f),
+                                            )
+                                        }
+                                    },
+                                )
+                            },
+                    ) {
+                        val p = weekExpandProgress.value
+                        Layout(
+                            content = {
+                                Box(
+                                    modifier = Modifier.graphicsLayer {
+                                        alpha = (1f - p * 1.8f).coerceIn(0f, 1f)
+                                        translationY = -p * 24f
+                                    },
+                                ) {
+                                    WeekStrip(
+                                        days = state.weekStrip,
+                                        onIntent = onIntent,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier.graphicsLayer {
+                                        alpha = ((p - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                                        translationY = (1f - p) * -18f
+                                    },
+                                ) {
+                                    JalaliMonthCalendar(
+                                        selectedDateKey = state.selectedDate.toString(),
+                                        todayDateKey = state.today.toString(),
+                                        markersByDate = calendarMarkers,
+                                        eventDates = state.calendarEventDates,
+                                        showCardContainer = false,
+                                        onSelectDate = { dateKey ->
+                                            onIntent(TodayIntent.SelectDate(LocalDate.parse(dateKey)))
+                                            scope.launch {
+                                                weekExpandProgress.animateTo(
+                                                    targetValue = 0f,
+                                                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 380f),
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
+                            },
+                        ) { measurables, constraints ->
+                            val loose = constraints.copy(minHeight = 0)
+                            val weekPlaceable = measurables[0].measure(loose)
+                            val monthPlaceable = measurables[1].measure(loose)
+                            val delta = (monthPlaceable.height - weekPlaceable.height).coerceAtLeast(180)
+                            if (dragRangePx != delta) dragRangePx = delta
+                            val height = lerp(weekPlaceable.height, monthPlaceable.height, p)
+                                .coerceAtLeast(1)
+                            layout(constraints.maxWidth, height) {
+                                if (p < 0.99f) {
+                                    weekPlaceable.placeRelative(0, 0)
+                                }
+                                if (p > 0.01f) {
+                                    monthPlaceable.placeRelative(0, 0)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (!state.isLoading) {
+                item(key = "insight") {
+                    TodayInsightBar(
+                        state = state,
+                        pendingOccurrences = pendingOccurrences,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
                 }
             }
             item(key = "hero") {
-                TodayHeroCard(state = state, onIntent = onIntent)
+                Box(modifier = Modifier.padding(bottom = 10.dp)) {
+                    TodayHeroCard(
+                        state = state,
+                        onIntent = onIntent,
+                        onOpenPomodoro = { showPomodoroSheet = true },
+                        onOpenStoryCard = { showStorySheet = true },
+                    )
+                }
             }
 
-            if (state.backlogTasks.isNotEmpty()) {
+            if (state.overdueOccurrences.isNotEmpty()) {
                 item(key = "backlog") {
-                    val backlogMins = remember(state.backlogTasks) { state.backlogTasks.sumOf { it.minutes } }
+                    val backlogMins = remember(state.overdueOccurrences) {
+                        state.overdueOccurrences.sumOf { it.item.estimatedMinutes }
+                    }
                     Surface(
                         onClick = { showBacklogSheet = true },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
                         shape = RoundedCornerShape(22.dp),
                         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
                     ) {
@@ -259,14 +462,14 @@ fun TodayScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "${state.backlogTasks.size.toPersianDigits()} تسک باقی‌مانده از روزهای قبل (${backlogMins.toPersianDuration()})",
+                                text = "${state.overdueOccurrences.size.toPersianDigits()} وظیفه باقی‌مانده از روزهای قبل (${backlogMins.toPersianDuration()})",
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = { showBacklogSheet = true }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Tune,
-                                    contentDescription = "مدیریت هوشمند تسک‌های جامانده",
+                                    contentDescription = "مدیریت هوشمند وظایف جامانده",
                                 )
                             }
                         }
@@ -274,40 +477,53 @@ fun TodayScreen(
                 }
             }
 
-            state.upNextTask?.let { nextTask ->
-                item(key = "up-next") {
-                    UpNextCard(
-                        task = nextTask,
-                        onStartFocus = {
-                            focusOrigin = FOCUS_FROM_UPNEXT
-                            onIntent(TodayIntent.StartFocus(nextTask))
-                        },
-                        playModifier = sharedScope.focusSource(
-                            taskId = nextTask.id,
-                            active = focusOrigin == FOCUS_FROM_UPNEXT,
-                            openTimerTaskId = openTimerTaskId,
-                            slot = "upnext",
-                        ),
+            if (state.calendarEvents.isNotEmpty()) {
+                item(key = "calendar-events") {
+                    CalendarEventsTodayBanner(
+                        events = state.calendarEvents,
+                        modifier = Modifier.padding(bottom = 10.dp),
                     )
                 }
             }
 
-            if (pendingTasks.isEmpty() && !state.isLoading) {
+            state.upNextOccurrence?.let { nextOcc ->
+                item(key = "up-next") {
+                    Box(modifier = Modifier.padding(bottom = 10.dp)) {
+                        UpNextCard(
+                            occurrence = nextOcc,
+                            onStartFocus = {
+                                focusOrigin = FOCUS_FROM_UPNEXT
+                                onIntent(TodayIntent.StartFocus(nextOcc))
+                            },
+                            playModifier = sharedScope.focusSource(
+                                taskId = nextOcc.item.legacyTaskId ?: nextOcc.item.id.hashCode(),
+                                active = focusOrigin == FOCUS_FROM_UPNEXT,
+                                openTimerTaskId = openTimerTaskId,
+                                slot = "upnext",
+                            ),
+                        )
+                    }
+                }
+            }
+
+            if (pendingOccurrences.isEmpty() && !state.isLoading) {
                 item(key = "empty-day") {
                     val allDone = state.hasTasksForDay
                     val (title, body) = when {
                         allDone && state.floorShieldOnly ->
-                            "کف این روز کامل شد" to
-                                "سپر کف را خاموش کن تا بقیه‌ی تسک‌ها را ببینی."
+                            "کارهای ضروری امروز کامل شد" to
+                                "فیلتر «فقط ضروری‌ها» را خاموش کن تا بقیه‌ی وظایف را ببینی."
                         allDone ->
-                            "آفرین! همه‌ی تسک‌های این روز انجام شد" to
-                                "می‌توانی استراحت کنی یا از نوار هفته تسک‌های روز بعد را ببینی."
+                            "آفرین! همه‌ی وظایف این روز انجام شد" to
+                                "می‌توانی استراحت کنی یا با دکمه + وظیفه جدیدی اضافه کنی."
                         else ->
-                            "برای این روز تسکی برنامه‌ریزی نشده" to
-                                "روز استراحت است. از نوار هفته روز دیگری را انتخاب کن."
+                            "برای این روز وظیفه‌ای برنامه‌ریزی نشده" to
+                                "با دکمه + اولین وظیفه مطالعه را بساز یا از نوار هفته روز دیگری را ببین."
                     }
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (allDone) {
@@ -346,29 +562,34 @@ fun TodayScreen(
             }
 
             itemsIndexed(
-                items = pendingTasks,
-                key = { _, task -> task.id },
-            ) { index, task ->
+                items = pendingOccurrences,
+                key = { _, occ -> "${occ.item.id}:${occ.occurrenceKey}:${occ.occurrenceDate}" },
+                contentType = { _, _ -> "pending-task" },
+            ) { index, occ ->
+                val segShape = segmentedItemShape(index, pendingOccurrences.size)
                 SwipeRow(
                     modifier = Modifier
                         .animateItem()
                         .reveal(index),
-                    onSwipeRight = { onIntent(TodayIntent.ToggleTask(task.id, true)) },
-                    onSwipeLeft = { sheetTask = task },
-                    rightActionLabel = "تکمیل تسک",
-                    leftActionLabel = "جزئیات و انتقال",
+                    shape = segShape,
+                    onSwipeRight = { onIntent(TodayIntent.ToggleItem(occ.item.id, occ.occurrenceKey, true)) },
+                    onSwipeLeft = { sheetOccurrence = occ },
+                    rightActionLabel = "تکمیل وظیفه",
+                    leftActionLabel = "جزئیات و ویرایش",
                 ) {
                     TaskRowCard(
-                        task = task,
+                        occurrence = occ,
+                        index = index,
+                        totalCount = pendingOccurrences.size,
                         completed = false,
-                        onOpenDetails = { sheetTask = task },
-                        onToggleDone = { onIntent(TodayIntent.ToggleTask(task.id, true)) },
+                        onOpenDetails = { sheetOccurrence = occ },
+                        onToggleDone = { onIntent(TodayIntent.ToggleItem(occ.item.id, occ.occurrenceKey, true)) },
                         onStartFocus = {
                             focusOrigin = FOCUS_FROM_ROW
-                            onIntent(TodayIntent.StartFocus(task))
+                            onIntent(TodayIntent.StartFocus(occ))
                         },
                         playModifier = sharedScope.focusSource(
-                            taskId = task.id,
+                            taskId = occ.item.legacyTaskId ?: occ.item.id.hashCode(),
                             active = focusOrigin == FOCUS_FROM_ROW,
                             openTimerTaskId = openTimerTaskId,
                             slot = "row",
@@ -377,7 +598,7 @@ fun TodayScreen(
                 }
             }
 
-            if (completedTasks.isNotEmpty()) {
+            if (completedOccurrences.isNotEmpty()) {
                 item(key = "completed-header") {
                     Surface(
                         onClick = { onIntent(TodayIntent.ToggleShowCompleted) },
@@ -385,6 +606,7 @@ fun TodayScreen(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(top = 10.dp, bottom = if (state.showCompleted) 4.dp else 10.dp)
                             .semantics {
                                 role = Role.Button
                                 stateDescription = if (state.showCompleted) "باز" else "بسته"
@@ -396,7 +618,7 @@ fun TodayScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "تکمیل‌شده‌ها (${completedTasks.size.toPersianDigits()})",
+                                text = "تکمیل‌شده‌ها (${completedOccurrences.size.toPersianDigits()})",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -410,14 +632,17 @@ fun TodayScreen(
 
                 if (state.showCompleted) {
                     itemsIndexed(
-                        items = completedTasks,
-                        key = { _, task -> "done-${task.id}" },
-                    ) { _, task ->
+                        items = completedOccurrences,
+                        key = { _, occ -> "done-${occ.item.id}:${occ.occurrenceKey}:${occ.occurrenceDate}" },
+                        contentType = { _, _ -> "completed-task" },
+                    ) { idx, occ ->
                         TaskRowCard(
-                            task = task,
+                            occurrence = occ,
+                            index = idx,
+                            totalCount = completedOccurrences.size,
                             completed = true,
-                            onOpenDetails = { sheetTask = task },
-                            onToggleDone = { onIntent(TodayIntent.ToggleTask(task.id, false)) },
+                            onOpenDetails = { sheetOccurrence = occ },
+                            onToggleDone = { onIntent(TodayIntent.ToggleItem(occ.item.id, occ.occurrenceKey, false)) },
                             onStartFocus = null,
                             modifier = Modifier.animateItem(),
                         )
@@ -427,10 +652,53 @@ fun TodayScreen(
         }
     }
 
-    if (showBacklogSheet && state.backlogRecommendations.isNotEmpty()) {
+    if (state.showOnboarding) {
+        WelcomeOnboardingSheet(
+            settings = state.settings,
+            onSetDarkMode = { onIntent(TodayIntent.OnboardingSetDarkMode(it)) },
+            onSetAccentPreset = { onIntent(TodayIntent.OnboardingSetAccentPreset(it)) },
+            onSetReviewBoxEnabled = { onIntent(TodayIntent.OnboardingSetReviewBox(it)) },
+            onSetCalendarSyncEnabled = { onIntent(TodayIntent.OnboardingSetCalendarSync(it)) },
+            onStartEmpty = { onIntent(TodayIntent.CompleteOnboarding) },
+            onCreateFirstTask = {
+                onIntent(TodayIntent.CompleteOnboarding)
+                editingItem = null
+                showTaskEditor = true
+            },
+            onActivateDemo = { onIntent(TodayIntent.SetDemoMode(true)) },
+            onDismiss = { onIntent(TodayIntent.CompleteOnboarding) },
+        )
+    }
+
+    if (showTaskEditor) {
+        TaskEditorSheet(
+            initialItem = editingItem,
+            subjects = state.subjects,
+            defaultDate = state.selectedDate.toString(),
+            reviewBoxEnabled = state.settings.reviewBoxEnabled,
+            onDismiss = {
+                showTaskEditor = false
+                editingItem = null
+            },
+            onSave = { item -> onIntent(TodayIntent.SaveStudyItem(item)) },
+            onDuplicate = { copy -> onIntent(TodayIntent.SaveStudyItem(copy)) },
+            onDelete = { id -> onIntent(TodayIntent.DeleteStudyItem(id)) },
+            onRequestNewSubject = { showSubjectManager = true },
+        )
+    }
+
+    if (showSubjectManager) {
+        SubjectManagerSheet(
+            initialSubject = null,
+            existingCount = state.subjects.size,
+            onDismiss = { showSubjectManager = false },
+            onSave = { subject -> onIntent(TodayIntent.SaveSubject(subject)) },
+        )
+    }
+
+    if (showBacklogSheet && state.overdueOccurrences.isNotEmpty()) {
         BacklogRecoverySheet(
-            recommendations = state.backlogRecommendations,
-            candidateDays = state.backlogCandidateDays,
+            overdueOccurrences = state.overdueOccurrences,
             today = state.today,
             onDismiss = { showBacklogSheet = false },
             onApply = { decisions ->
@@ -442,53 +710,137 @@ fun TodayScreen(
         )
     }
 
-    sheetTask?.let { task ->
-        ModalBottomSheet(onDismissRequest = { sheetTask = null }) {
+    sheetOccurrence?.let { occ ->
+        ModalBottomSheet(onDismissRequest = { sheetOccurrence = null }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(task.title.toPersianTaskTitle().bidiIsolate(), style = MaterialTheme.typography.titleLarge)
+                Text(occ.item.title.bidiIsolate(), style = MaterialTheme.typography.titleLarge)
+                val subjectTitle = occ.subject?.name ?: "عمومی"
                 Text(
-                    "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDuration()}",
+                    "$subjectTitle · ${occ.item.estimatedMinutes.toPersianDuration()}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                task.sourceNote?.takeIf { it.isNotBlank() }?.let { note ->
+                occ.item.notes.takeIf { it.isNotBlank() }?.let { note ->
                     Text(note.bidiIsolate(), style = MaterialTheme.typography.bodyMedium)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = {
-                            onIntent(TodayIntent.StartFocus(task, 25))
-                            sheetTask = null
+                            focusOrigin = FOCUS_FROM_ROW
+                            onIntent(TodayIntent.StartPomodoro(occurrence = occ))
+                            sheetOccurrence = null
                         },
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Rounded.Timer, contentDescription = null)
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text("۲۵د پومودورو")
+                        Text("پومودورو")
                     }
                     OutlinedButton(
                         onClick = {
-                            onIntent(
-                                TodayIntent.MoveTaskToDate(
-                                    task,
-                                    state.selectedDate.plusDays(1).toString(),
-                                )
-                            )
-                            sheetTask = null
+                            editingItem = occ.item
+                            sheetOccurrence = null
+                            showTaskEditor = true
                         },
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("انتقال به فردا")
+                        Text("ویرایش")
+                    }
+                    if (!occ.item.isRecurring) {
+                        OutlinedButton(
+                            onClick = {
+                                onIntent(
+                                    TodayIntent.MoveItemToDate(
+                                        occ.item.id,
+                                        state.selectedDate.plusDays(1).toString(),
+                                    ),
+                                )
+                                sheetOccurrence = null
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("فردا")
+                        }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+
+    if (showPomodoroSheet) {
+        PomodoroLauncherSheet(
+            pendingOccurrences = pendingOccurrences,
+            onStartPomodoro = { occ, workMin, shortMin, longMin, rounds ->
+                focusOrigin = FOCUS_FROM_UPNEXT
+                onIntent(
+                    TodayIntent.StartPomodoro(
+                        occurrence = occ,
+                        workMinutes = workMin,
+                        shortBreakMinutes = shortMin,
+                        longBreakMinutes = longMin,
+                        totalRounds = rounds,
+                    ),
+                )
+            },
+            onDismiss = { showPomodoroSheet = false },
+        )
+    }
+
+    if (showStorySheet) {
+        val storyData = remember(state) {
+            val doneCount = state.occurrences.count { it.done }
+            val activeDays = state.calendarDays.values.count { it.completedCount > 0 }
+            val overallDone = state.calendarDays.values.sumOf { it.completedMinutes }
+            val overallPlanned = state.calendarDays.values.sumOf { it.plannedMinutes }
+            val overallPct = if (overallPlanned > 0) ((overallDone * 100f) / overallPlanned).toInt().coerceIn(0, 100) else 0
+            val topSubjs = state.occurrences
+                .groupBy { it.subject?.name ?: "عمومی" }
+                .mapValues { (_, list) -> list.filter { it.done }.sumOf { it.item.estimatedMinutes } }
+                .filterValues { it > 0 }
+                .entries
+                .sortedByDescending { it.value }
+                .take(3)
+                .map { it.key to it.value }
+            StudyStoryData(
+                jalaliDateText = state.jalaliHeader,
+                dayNumber = state.dayNumber,
+                totalPlanDays = state.totalPlanDays.coerceAtLeast(1),
+                phaseTitle = state.phaseTitle,
+                completedMinutes = state.completedMinutes,
+                plannedMinutes = state.totalMinutes,
+                focusMinutesToday = state.completedMinutes,
+                completedTasks = doneCount,
+                totalTasks = state.occurrences.size,
+                isFloorComplete = state.isFloorComplete,
+                activeDaysCount = activeDays,
+                overallProgressPercent = overallPct,
+                topSubjects = topSubjs,
+            )
+        }
+        StudyStorySheet(
+            data = storyData,
+            onShowMessage = onShowMessage,
+            onDismiss = { showStorySheet = false },
+        )
+    }
+
+    if (showAiSheet) {
+        val aiVm: AiAssistantViewModel = org.koin.androidx.compose.koinViewModel()
+        AiAssistantSheet(
+            viewModel = aiVm,
+            onOpenAiSettings = {
+                showAiSheet = false
+                onOpenSettings()
+            },
+            onShowMessage = onShowMessage,
+            onDismiss = { showAiSheet = false },
+        )
     }
 }
 
@@ -496,90 +848,343 @@ fun TodayScreen(
 private fun TodayHeroCard(
     state: TodayUiState,
     onIntent: (TodayIntent) -> Unit,
+    onOpenPomodoro: () -> Unit,
+    onOpenStoryCard: () -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
+    val view = LocalView.current
+    var detailsExpanded by rememberSaveable(state.selectedDate) { mutableStateOf(false) }
+
+    // Trigger particle celebration only when Floor flips from incomplete -> complete live.
+    var prevFloorComplete by remember(state.selectedDate) { mutableStateOf(state.isFloorComplete) }
+    var celebrateTrigger by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.isFloorComplete) {
+        if (state.isFloorComplete && !prevFloorComplete) {
+            celebrateTrigger++
+        }
+        prevFloorComplete = state.isFloorComplete
+    }
+
+    val heroShape = RoundedCornerShape(34.dp)
     val bgColor by animateColorAsState(
         targetValue = when {
-            state.examBanner != null -> MaterialTheme.colorScheme.tertiaryContainer
-            state.isFloorComplete -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.primaryContainer
+            state.examBanner != null -> cs.tertiaryContainer
+            state.isFloorComplete -> cs.secondaryContainer
+            else -> cs.primaryContainer
         },
         animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
         label = "heroBg",
     )
+    val contentColor by animateColorAsState(
+        targetValue = when {
+            state.examBanner != null -> cs.onTertiaryContainer
+            state.isFloorComplete -> cs.onSecondaryContainer
+            else -> cs.onPrimaryContainer
+        },
+        animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
+        label = "heroInk",
+    )
+    val blobSize by animateDpAsState(
+        targetValue = if (detailsExpanded) 44.dp else 56.dp,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "heroBlobSize",
+    )
 
-    Card(
+    val subjectTotals = remember(state.occurrences) {
+        state.occurrences
+            .groupBy { it.subject?.name ?: "عمومی" }
+            .mapValues { (_, list) ->
+                val done = list.filter { it.done }.sumOf { it.item.estimatedMinutes }
+                val total = list.sumOf { it.item.estimatedMinutes }
+                done to total
+            }
+            .entries
+            .sortedByDescending { it.value.second }
+            .take(4)
+    }
+
+    val calmMotion = LocalCalmMotion.current
+    val motifRotation = if (calmMotion) {
+        18f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "heroMotifSpin")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(42_000, easing = LinearEasing)),
+            label = "heroMotifDeg",
+        ).value
+    }
+
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
-        shape = RoundedCornerShape(30.dp),
-        colors = CardDefaults.cardColors(containerColor = bgColor),
+        shape = heroShape,
+        color = bgColor,
+        contentColor = contentColor,
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    RollingCounter(
-                        text = "${state.completedMinutes.toPersianDuration()} از ${state.totalMinutes.toPersianDuration()}",
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    state.nextExamCountdown?.let { cd ->
-                        Text(
-                            text = cd.bidiIsolate(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                        )
-                    }
-                }
-
-                MorphBlob(
-                    from = MaterialShapes.Gem,
-                    to = if (state.isFloorComplete) MaterialShapes.Clover4Leaf else MaterialShapes.Sunny,
-                    active = state.isFloorComplete,
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-                    modifier = Modifier.size(50.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .expressiveMotif(
+                    shape = MaterialShapes.Cookie9Sided,
+                    color = contentColor,
+                    size = 184.dp,
+                    rotation = 18f,
+                    rotationProvider = { motifRotation },
+                    alpha = 0.08f,
+                    bleedX = 36.dp,
+                    bleedY = 38.dp,
+                )
+                .padding(18.dp),
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (state.timer.isRunning) {
-                        CircularWavyProgressIndicator(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .semantics { contentDescription = "تایمر در حال اجرا" },
+                    Column(modifier = Modifier.weight(1f)) {
+                        RollingCounter(
+                            text = "${state.completedMinutes.toPersianDuration()} از ${state.totalMinutes.toPersianDuration()}",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = contentColor,
                         )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = if (state.isFloorComplete) "کف روزانه کامل شد" else null,
-                            modifier = Modifier.size(24.dp),
+                        state.nextExamCountdown?.let { cd ->
+                            Text(
+                                text = cd.bidiIsolate(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = contentColor.copy(alpha = 0.8f),
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier.size(60.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val blobBrush = remember(cs.primary, cs.tertiary) {
+                            Brush.linearGradient(listOf(cs.primary, cs.tertiary))
+                        }
+                        MorphBlob(
+                            from = MaterialShapes.Gem,
+                            to = if (state.isFloorComplete) MaterialShapes.Clover4Leaf else MaterialShapes.Sunny,
+                            active = state.isFloorComplete || state.timer.isRunning,
+                            containerColor = cs.surface.copy(alpha = 0.72f),
+                            brush = if (state.isFloorComplete) blobBrush else null,
+                            modifier = Modifier.size(blobSize),
+                        ) {
+                            val iconTint = if (state.isFloorComplete) cs.onPrimary else cs.onSurface
+                            if (state.timer.isRunning) {
+                                CircularWavyProgressIndicator(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .semantics { contentDescription = "تایمر در حال اجرا" },
+                                    color = iconTint,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = if (state.isFloorComplete) "کف روزانه کامل شد" else null,
+                                    tint = iconTint,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                        CelebrationBurst(
+                            trigger = celebrateTrigger,
+                            modifier = Modifier.matchParentSize(),
                         )
                     }
                 }
-            }
 
-            Spacer(Modifier.height(12.dp))
-            LinearWavyProgressIndicator(
-                progress = { state.progressFraction },
-                modifier = Modifier.fillMaxWidth(),
-                waveSpeed = if (state.timer.isRunning) 10.dp else 0.dp,
-            )
-            Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
+                LinearWavyProgressIndicator(
+                    progress = { state.progressFraction },
+                    modifier = Modifier.fillMaxWidth(),
+                    waveSpeed = if (state.timer.isRunning) 10.dp else 0.dp,
+                )
+                Spacer(Modifier.height(10.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "کف: ${state.completedFloorMinutes.toPersianDurationCompact()} / ${state.totalFloorMinutes.toPersianDurationCompact()}",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                FilterChip(
-                    selected = state.floorShieldOnly,
-                    onClick = { onIntent(TodayIntent.ToggleFloorShield) },
-                    label = { Text("سپر کف") },
-                    leadingIcon = { Icon(Icons.Rounded.Shield, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                )
+                // Interactive Pixel/Bento fact pills & Floor Shield toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        HeroFactChip(
+                            onClick = {
+                                PulseHaptics.tap(view)
+                                detailsExpanded = !detailsExpanded
+                            },
+                            containerColor = contentColor.copy(alpha = 0.10f),
+                            contentColor = contentColor,
+                        ) {
+                            Text(
+                                text = "ضروری‌ها: ${state.completedFloorMinutes.toPersianDurationCompact()} / ${state.totalFloorMinutes.toPersianDurationCompact()}",
+                                style = MaterialTheme.typography.labelLarge.tabular,
+                                maxLines = 1,
+                            )
+                        }
+                        if (subjectTotals.isNotEmpty()) {
+                            HeroFactChip(
+                                onClick = {
+                                    PulseHaptics.tap(view)
+                                    detailsExpanded = !detailsExpanded
+                                },
+                                containerColor = contentColor.copy(alpha = 0.10f),
+                                contentColor = contentColor,
+                            ) {
+                                Icon(
+                                    imageVector = if (detailsExpanded) Icons.Rounded.ExpandLess else Icons.AutoMirrored.Rounded.MenuBook,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = if (detailsExpanded) "بستن گروه‌ها" else "${subjectTotals.size.toPersianDigits()} گروه امروز",
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+                    FilterChip(
+                        selected = state.floorShieldOnly,
+                        onClick = { onIntent(TodayIntent.ToggleFloorShield) },
+                        label = { Text("فقط ضروری‌ها") },
+                        leadingIcon = { Icon(Icons.Rounded.Shield, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    )
+                }
+
+                // Inline Expandable Bento Summary (ZedSecure PixelHeroCard expand pattern)
+                AnimatedContent(
+                    targetState = detailsExpanded,
+                    transitionSpec = {
+                        (fadeIn(tween(200, delayMillis = 40)) + scaleIn(initialScale = 0.94f)) togetherWith
+                            (fadeOut(tween(120)) + scaleOut(targetScale = 0.96f)) using
+                            SizeTransform(clip = false)
+                    },
+                    label = "hero-bento-expand",
+                ) { open ->
+                    if (open) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "نمای سریع امروز",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = contentColor.copy(alpha = 0.85f),
+                                )
+                                IconButton(
+                                    onClick = { detailsExpanded = false },
+                                    modifier = Modifier.size(28.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "بستن نمای سریع",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+
+                            val remainingMins = (state.totalMinutes - state.completedMinutes).coerceAtLeast(0)
+                            val remainingFloor = (state.totalFloorMinutes - state.completedFloorMinutes).coerceAtLeast(0)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                BentoStatTile(
+                                    label = "باقی‌مانده امروز",
+                                    value = remainingMins.toPersianDurationCompact(),
+                                    subValue = "${state.occurrences.count { !it.done }.toPersianDigits()} وظیفه مانده",
+                                    icon = Icons.Rounded.Timer,
+                                    iconContainerColor = cs.primary,
+                                    iconContentColor = cs.onPrimary,
+                                    containerColor = cs.surface.copy(alpha = 0.65f),
+                                    contentColor = cs.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                BentoStatTile(
+                                    label = "وضعیت ضروری‌ها",
+                                    value = if (state.isFloorComplete) "تکمیل" else remainingFloor.toPersianDurationCompact(),
+                                    subValue = if (state.isFloorComplete) "آفرین!" else "مانده تا ضروری‌ها",
+                                    icon = Icons.Rounded.Shield,
+                                    iconContainerColor = cs.secondary,
+                                    iconContentColor = cs.onSecondary,
+                                    containerColor = cs.surface.copy(alpha = 0.65f),
+                                    contentColor = cs.onSurface,
+                                    onClick = { onIntent(TodayIntent.ToggleFloorShield) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+
+                            if (subjectTotals.isNotEmpty()) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    subjectTotals.forEach { (subject, pair) ->
+                                        val (done, total) = pair
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = cs.surface.copy(alpha = 0.55f),
+                                            contentColor = cs.onSurface,
+                                        ) {
+                                            Text(
+                                                text = "${subject.bidiIsolate()} · ${done.toPersianDurationCompact()}/${total.toPersianDurationCompact()}",
+                                                style = MaterialTheme.typography.labelMedium.tabular,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Surface(
+                                onClick = {
+                                    PulseHaptics.tap(view)
+                                    onOpenStoryCard()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = cs.surface.copy(alpha = 0.72f),
+                                contentColor = cs.onSurface,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoStories,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "ساخت کارت خلاصه امروز برای اشتراک‌گذاری",
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -587,7 +1192,7 @@ private fun TodayHeroCard(
 
 @Composable
 private fun UpNextCard(
-    task: StudyTask,
+    occurrence: ResolvedStudyOccurrence,
     onStartFocus: () -> Unit,
     playModifier: Modifier = Modifier,
 ) {
@@ -609,9 +1214,10 @@ private fun UpNextCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Text(task.title.toPersianTaskTitle().bidiIsolate(), style = MaterialTheme.typography.titleMedium)
+                Text(occurrence.item.title.bidiIsolate(), style = MaterialTheme.typography.titleMedium)
+                val subjectTitle = occurrence.subject?.name ?: "عمومی"
                 Text(
-                    text = "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDuration()}",
+                    text = "$subjectTitle · ${occurrence.item.estimatedMinutes.toPersianDuration()}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -626,8 +1232,112 @@ private fun UpNextCard(
 }
 
 @Composable
+private fun TodayInsightBar(
+    state: TodayUiState,
+    pendingOccurrences: List<ResolvedStudyOccurrence>,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val greeting = remember {
+        val h = LocalTime.now().hour
+        when {
+            h in 5..11 -> "صبح بخیر"
+            h in 12..16 -> "ظهر بخیر"
+            h in 17..19 -> "عصر بخیر"
+            else -> "شب بخیر"
+        }
+    }
+    val openFloor = remember(pendingOccurrences) { pendingOccurrences.count { it.item.priority == TaskPriority.ESSENTIAL } }
+    val openOther = remember(pendingOccurrences, openFloor) { (pendingOccurrences.size - openFloor).coerceAtLeast(0) }
+    val backlogCount = state.overdueOccurrences.size
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = cs.surfaceContainerLow,
+    ) {
+        FlowRow(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (pendingOccurrences.isEmpty() && backlogCount == 0) {
+                val msg = when {
+                    state.hasTasksForDay && state.isToday -> "عالی پیش رفتی؛ تمام وظایف امروز تیک خورد."
+                    state.hasTasksForDay -> "تمام وظایف این روز انجام شده است."
+                    else -> "صفحه این روز خلوت و آرام است؛ فرصت خوبی برای مرور یا استراحت."
+                }
+                Text(
+                    text = if (state.isToday) "$greeting · $msg" else msg,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = if (state.isToday) "$greeting، امروز" else "در این روز",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurface,
+                )
+                if (openFloor > 0) {
+                    InsightCountPill(
+                        count = openFloor,
+                        label = "ضروری",
+                        containerColor = cs.primaryContainer,
+                        contentColor = cs.onPrimaryContainer,
+                    )
+                }
+                if (openOther > 0) {
+                    InsightCountPill(
+                        count = openOther,
+                        label = "وظیفه دیگر",
+                        containerColor = cs.secondaryContainer,
+                        contentColor = cs.onSecondaryContainer,
+                    )
+                }
+                if (backlogCount > 0) {
+                    InsightCountPill(
+                        count = backlogCount,
+                        label = "جامانده",
+                        containerColor = cs.tertiaryContainer,
+                        contentColor = cs.onTertiaryContainer,
+                    )
+                }
+                Text(
+                    text = "داری.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightCountPill(
+    count: Int,
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+) {
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            text = "${count.toPersianDigits()} $label",
+            style = MaterialTheme.typography.labelMedium.tabular,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
+
+@Composable
 private fun TaskRowCard(
-    task: StudyTask,
+    occurrence: ResolvedStudyOccurrence,
+    index: Int,
+    totalCount: Int,
     completed: Boolean,
     onOpenDetails: () -> Unit,
     onToggleDone: () -> Unit,
@@ -635,35 +1345,71 @@ private fun TaskRowCard(
     modifier: Modifier = Modifier,
     playModifier: Modifier = Modifier,
 ) {
-    val tierLabel = when (task.tier) {
-        StudyTier.FLOOR -> "کف ضروری"
-        StudyTier.TARGET -> "هدف"
-        StudyTier.STRETCH -> "کششی"
+    val view = LocalView.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "taskRowScale",
+    )
+    val dynamicShape = rememberSegmentedItemShape(
+        index = index,
+        count = totalCount,
+        interactionSource = interactionSource,
+        outer = 24.dp,
+        inner = 6.dp,
+        pressedRadius = 20.dp,
+    )
+    val priorityLabel = when (occurrence.item.priority) {
+        TaskPriority.P1 -> "P1 فوری"
+        TaskPriority.P2 -> "P2 بالا"
+        TaskPriority.P3 -> "P3 متوسط"
+        TaskPriority.P4 -> "عادی"
     }
-    val tierColor = when (task.tier) {
-        StudyTier.FLOOR -> MaterialTheme.colorScheme.primary
-        StudyTier.TARGET -> MaterialTheme.colorScheme.tertiary
-        StudyTier.STRETCH -> MaterialTheme.colorScheme.outlineVariant
+    val priorityColor = when (occurrence.item.priority) {
+        TaskPriority.P1 -> MaterialTheme.colorScheme.error
+        TaskPriority.P2 -> MaterialTheme.colorScheme.tertiary
+        TaskPriority.P3 -> MaterialTheme.colorScheme.primary
+        TaskPriority.P4 -> MaterialTheme.colorScheme.outlineVariant
+    }
+    val subjectPalette = subjectPaletteFor(occurrence.subject?.colorTokenIndex ?: 0)
+    val tierColor = if (occurrence.item.priority == TaskPriority.P4) {
+        subjectPalette.accent.copy(alpha = 0.45f)
+    } else {
+        priorityColor
     }
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .springClick(onClickLabel = "نمایش جزئیات", onClick = onOpenDetails)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(dynamicShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                role = Role.Button,
+                onClickLabel = "نمایش جزئیات",
+            ) {
+                PulseHaptics.tap(view)
+                onOpenDetails()
+            }
             .swipeRowActionsSemantics(),
-        shape = RoundedCornerShape(20.dp),
+        shape = dynamicShape,
         color = if (completed) {
             MaterialTheme.colorScheme.surfaceContainerLow
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
-        tonalElevation = if (completed) 0.dp else 2.dp,
+        tonalElevation = if (completed) 0.dp else 1.dp,
     ) {
         Row(
             modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // Tier stripe: floor = primary, target = tertiary, stretch = muted
             Box(
                 modifier = Modifier
                     .width(4.dp)
@@ -681,21 +1427,50 @@ private fun TaskRowCard(
                     } else {
                         "علامت‌زدن به‌عنوان انجام‌شده"
                     },
-                    tint = if (completed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (completed) {
+                        MaterialTheme.colorScheme.secondary
+                    } else if (occurrence.item.priority == TaskPriority.P4) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        priorityColor
+                    },
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = task.title.toPersianTaskTitle().bidiIsolate(),
+                    text = occurrence.item.title.bidiIsolate(),
                     style = MaterialTheme.typography.titleMedium.copy(
                         textDecoration = if (completed) TextDecoration.LineThrough else TextDecoration.None,
                     ),
                 )
-                Text(
-                    text = "${task.subject.toPersianSubject().bidiIsolate()} · ${task.minutes.toPersianDuration()} · $tierLabel",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val subjectTitle = occurrence.subject?.name ?: "عمومی"
+                    val timePrefix = occurrence.item.scheduledTime?.let { "${it.toPersianDigits()} · " }.orEmpty()
+                    if (occurrence.item.priority != TaskPriority.P4) {
+                        Icon(
+                            imageVector = Icons.Rounded.Flag,
+                            contentDescription = priorityLabel,
+                            modifier = Modifier.size(13.dp),
+                            tint = priorityColor,
+                        )
+                    }
+                    Text(
+                        text = "$timePrefix$subjectTitle · ${occurrence.item.estimatedMinutes.toPersianDuration()}",
+                        style = MaterialTheme.typography.bodyMedium.tabular,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (occurrence.item.isRecurring) {
+                        Icon(
+                            imageVector = Icons.Rounded.Repeat,
+                            contentDescription = "تکرارشونده",
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
             if (onStartFocus != null) {
                 IconButton(onClick = onStartFocus, modifier = playModifier) {
@@ -715,10 +1490,13 @@ private fun TaskRowCard(
 private fun TodayHeaderRow(
     state: TodayUiState,
     onIntent: (TodayIntent) -> Unit,
+    onOpenPomodoro: () -> Unit,
+    onOpenAi: () -> Unit,
     onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -738,7 +1516,7 @@ private fun TodayHeaderRow(
                 state.dayNumber?.let { append("روز ${it.toPersianDigits()}") }
                 if (state.phaseTitle.isNotBlank()) {
                     if (isNotEmpty()) append(" · ")
-                    append(state.phaseTitle.toPersianPhaseTitle().toPersianDigits().bidiIsolate())
+                    append(state.phaseTitle.toPersianDigits().bidiIsolate())
                 }
             }
             if (sub.isNotBlank()) {
@@ -751,17 +1529,31 @@ private fun TodayHeaderRow(
                 )
             }
         }
+        if (state.isDemoMode) {
+            AssistChip(
+                onClick = { onIntent(TodayIntent.SetDemoMode(false)) },
+                label = { Text("حالت دمو") },
+            )
+        }
         if (!state.isToday) {
             AssistChip(
                 onClick = { onIntent(TodayIntent.JumpToToday) },
                 label = { Text("امروز") },
             )
         }
-        SyncStatusChip(
-            status = state.sync,
-            onSync = { onIntent(TodayIntent.SyncNow) },
-            onOpenSettings = onOpenSettings,
-        )
+        if (state.enablePrivateSync) {
+            SyncStatusChip(
+                status = state.sync,
+                onSync = { onIntent(TodayIntent.SyncNow) },
+                onOpenSettings = onOpenSettings,
+            )
+        }
+        IconButton(onClick = onOpenPomodoro) {
+            Icon(Icons.Rounded.Timer, contentDescription = "پومودورو")
+        }
+        IconButton(onClick = onOpenAi) {
+            Icon(Icons.Rounded.AutoAwesome, contentDescription = "دستیار هوش مصنوعی")
+        }
         IconButton(onClick = onOpenSettings) {
             Icon(Icons.Rounded.Settings, contentDescription = "تنظیمات")
         }
@@ -773,9 +1565,10 @@ private fun TodayHeaderRow(
 private fun WeekStrip(
     days: List<WeekDayChip>,
     onIntent: (TodayIntent) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Auto-mirrored "back" arrow: points to the start edge in both LTR and RTL.
@@ -803,7 +1596,11 @@ private fun WeekDayCell(
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(14.dp)
-    val fg = if (chip.isSelected) scheme.onPrimary else scheme.onSurface
+    val fg = when {
+        chip.isSelected -> scheme.onPrimary
+        chip.isRedDay -> scheme.error
+        else -> scheme.onSurface
+    }
     val accent = if (chip.isSelected) scheme.onPrimary else scheme.primary
     val dot = when {
         !chip.hasTasks -> Color.Transparent
@@ -812,7 +1609,7 @@ private fun WeekDayCell(
         else -> (if (chip.isSelected) scheme.onPrimary else scheme.outline).copy(alpha = 0.4f)
     }
     val status = when {
-        !chip.hasTasks -> "بدون تسک"
+        !chip.hasTasks -> "بدون وظیفه"
         chip.completion >= 1f -> "کامل"
         chip.completion > 0f -> "${(chip.completion * 100).toInt().toPersianDigits()}٪ انجام‌شده"
         else -> "شروع‌نشده"
@@ -822,6 +1619,7 @@ private fun WeekDayCell(
         append("، ")
         append(status)
         if (chip.isToday) append("، امروز")
+        chip.holidayTitle?.let { append("، "); append(it) }
     }
     Column(
         modifier = modifier
@@ -853,13 +1651,14 @@ private fun WeekDayCell(
     }
 }
 
-/** G6: idle / syncing / synced Xm ago / error, tappable to retry (or to log in). */
+/** G6: ZedSecure-style StatusPill showing sync state with pulsing indicator dot. */
 @Composable
 private fun SyncStatusChip(
     status: SyncStatus,
     onSync: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     val now by produceState(System.currentTimeMillis(), status.lastSyncAt) {
         while (true) {
             value = System.currentTimeMillis()
@@ -868,41 +1667,25 @@ private fun SyncStatusChip(
     }
     val phase = status.phase
     val ago = if (status.lastSyncAt > 0L) relativeSyncLabel(status.lastSyncAt, now) else null
-    val (label, desc) = when {
+    val (label, desc, dotColor) = when {
         !status.isLoggedIn ->
-            "آفلاین" to "به سرور متصل نیست؛ برای ورود به تنظیمات برو"
+            Triple("آفلاین", "به سرور متصل نیست؛ برای ورود به تنظیمات برو", cs.outline)
         phase is SyncPhase.Syncing ->
-            "همگام‌سازی…" to "در حال همگام‌سازی"
+            Triple("همگام‌سازی", "در حال همگام‌سازی", cs.tertiary)
         phase is SyncPhase.Failed ->
-            "خطا" to "همگام‌سازی ناموفق بود؛ برای تلاش دوباره بزن"
+            Triple("خطا", "همگام‌سازی ناموفق بود؛ برای تلاش دوباره بزن", cs.error)
         ago != null ->
-            ago to "آخرین همگام‌سازی: $ago؛ برای همگام‌سازی دوباره بزن"
+            Triple(ago, "آخرین همگام‌سازی: $ago؛ برای همگام‌سازی دوباره بزن", cs.primary)
         else ->
-            "همگام‌سازی" to "هنوز همگام‌سازی نشده؛ برای همگام‌سازی بزن"
+            Triple("همگام‌سازی", "هنوز همگام‌سازی نشده؛ برای همگام‌سازی بزن", cs.secondary)
     }
-    val iconMod = Modifier.size(AssistChipDefaults.IconSize)
-    AssistChip(
-        onClick = if (status.isLoggedIn) onSync else onOpenSettings,
+    StatusPill(
+        label = label,
+        dotColor = dotColor,
+        pulsing = phase is SyncPhase.Syncing,
+        accessibilityLabel = desc,
         enabled = phase !is SyncPhase.Syncing,
-        label = { Text(label, maxLines = 1, modifier = Modifier.clearAndSetSemantics {}) },
-        leadingIcon = {
-            when {
-                !status.isLoggedIn -> Icon(Icons.Rounded.CloudOff, contentDescription = null, modifier = iconMod)
-                phase is SyncPhase.Syncing -> CircularProgressIndicator(modifier = iconMod, strokeWidth = 2.dp)
-                phase is SyncPhase.Failed -> Icon(
-                    Icons.Rounded.SyncProblem,
-                    contentDescription = null,
-                    modifier = iconMod,
-                    tint = MaterialTheme.colorScheme.error,
-                )
-                ago != null -> Icon(Icons.Rounded.CloudDone, contentDescription = null, modifier = iconMod)
-                else -> Icon(Icons.Rounded.Sync, contentDescription = null, modifier = iconMod)
-            }
-        },
-        modifier = Modifier.semantics {
-            contentDescription = desc
-            liveRegion = LiveRegionMode.Polite
-        },
+        onClick = if (status.isLoggedIn) onSync else onOpenSettings,
     )
 }
 
@@ -913,6 +1696,84 @@ private fun relativeSyncLabel(atMs: Long, nowMs: Long): String {
         mins < 60L -> "${mins.toInt().toPersianDigits()} دقیقه پیش"
         mins < 24L * 60L -> "${(mins / 60L).toInt().toPersianDigits()} ساعت پیش"
         else -> "${(mins / (24L * 60L)).toInt().toPersianDigits()} روز پیش"
+    }
+}
+
+@Composable
+private fun CalendarEventsTodayBanner(
+    events: List<com.pulse.domain.model.ExternalCalendarEvent>,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val zone = remember { java.time.ZoneId.systemDefault() }
+    val timeFmt = remember { java.time.format.DateTimeFormatter.ofPattern("HH:mm") }
+
+    Surface(
+        onClick = { expanded = !expanded },
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarMonth,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    Text(
+                        text = "رویدادهای تقویم • ${events.size.toPersianDigits()} رویداد",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                )
+            }
+            if (expanded) {
+                events.forEach { ev ->
+                    val timeLabel = if (ev.isAllDay) {
+                        "تمام روز"
+                    } else {
+                        val s = java.time.Instant.ofEpochMilli(ev.startEpochMillis).atZone(zone).toLocalTime().format(timeFmt)
+                        val e = java.time.Instant.ofEpochMilli(ev.endEpochMillis).atZone(zone).toLocalTime().format(timeFmt)
+                        "${s.toPersianDigits()} – ${e.toPersianDigits()}"
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = ev.title.bidiIsolate(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = timeLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -931,10 +1792,4 @@ private fun SharedTransitionScope.focusSource(
     active: Boolean,
     openTimerTaskId: Int?,
     slot: String,
-): Modifier {
-    val key = if (active) focusSharedKey(taskId) else "$slot-$taskId"
-    return Modifier.sharedElementWithCallerManagedVisibility(
-        rememberSharedContentState(key),
-        !(active && openTimerTaskId == taskId),
-    )
-}
+): Modifier = Modifier

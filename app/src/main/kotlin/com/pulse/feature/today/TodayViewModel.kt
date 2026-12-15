@@ -1,45 +1,77 @@
 package com.pulse.feature.today
 
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 import android.content.Context
 import androidx.lifecycle.viewModelScope
+import com.pulse.core.edition.ContentLocalizer
+import com.pulse.core.edition.EditionConfig
+import com.pulse.core.edition.PassThroughContentLocalizer
 import com.pulse.core.mvi.BaseViewModel
+import com.pulse.data.calendar.DeviceCalendarRepository
+import com.pulse.data.preferences.PulsePreferences
+import com.pulse.data.preferences.PulseSettings
 import com.pulse.data.sync.PulseRepository
+import com.pulse.data.sync.SyncStatus
+import com.pulse.domain.date.IranianHolidays
 import com.pulse.domain.date.JalaliCalendar
-import com.pulse.domain.engine.DailyPlanEngine
-import com.pulse.domain.engine.SmartBacklogPlanner
+import com.pulse.domain.engine.RecurrenceEngine
+import com.pulse.domain.engine.ResolvedStudyOccurrence
+import com.pulse.domain.engine.UniversalPlanEngine
+import com.pulse.domain.model.DayOverride
+import com.pulse.domain.model.ExternalCalendarEvent
+import com.pulse.domain.model.GoalEvent
+import com.pulse.domain.model.ItemCompletion
+import com.pulse.domain.model.StudyItem
+import com.pulse.domain.model.StudyPlan
+import com.pulse.domain.model.Subject
+import com.pulse.domain.model.TaskPriority
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.system.FocusTimerService
+import com.pulse.system.PulseAudioEngine
+import com.pulse.system.TimerServiceState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 class TodayViewModel(
     private val appContext: Context,
     private val repository: PulseRepository,
+    private val prefs: PulsePreferences? = null,
+    private val audio: PulseAudioEngine? = null,
+    private val editionConfig: EditionConfig = EditionConfig(
+        isPersonal = false,
+        enablePrivateSync = false,
+        enableMedofast = false,
+        seedPersonalPlan = false,
+        defaultWorkerUrl = "",
+    ),
+    private val localizer: ContentLocalizer = PassThroughContentLocalizer,
+    private val calendarRepository: DeviceCalendarRepository? = null,
 ) : BaseViewModel<TodayUiState, TodayIntent, TodayEffect>(TodayUiState()) {
 
     private val floorShield = MutableStateFlow(false)
     private val showCompleted = MutableStateFlow(false)
     private val selectedDate = MutableStateFlow(LocalDate.now())
-    /** Real calendar today; re-checked every minute so the app rolls over at midnight. */
     private val todayFlow = MutableStateFlow(LocalDate.now())
     private var lastFloorComplete = false
 
     init {
-        launchGuarded { repository.ensureSeededFromAssets() }
+        launchGuarded { repository.ensureSeededFromEdition() }
 
         viewModelScope.launch {
             while (true) {
                 val now = LocalDate.now()
                 val prev = todayFlow.value
                 if (now != prev) {
-                    // If the user was looking at "today", follow the new day.
                     if (selectedDate.value == prev) selectedDate.value = now
                     todayFlow.value = now
                 }
@@ -47,121 +79,37 @@ class TodayViewModel(
             }
         }
 
-        combine(
+        val settingsFlow = prefs?.settings ?: flowOf(PulseSettings())
+        val baseFlow = combine(
             selectedDate,
-            repository.planManifest,
-            repository.taskProgressMap,
+            repository.subjects,
+            repository.studyItems,
+            repository.completionsMap,
+            repository.goalEvents,
+        ) { date, subjects, items, completions, goals ->
+            BaseInputs(date, subjects, items, completions, goals)
+        }
+        val metaFlow = combine(
+            repository.activePlan,
             repository.dayOverridesMap,
             floorShield,
             showCompleted,
             FocusTimerService.timerState,
+        ) { plan, overrides, shield, showDone, timer ->
+            MetaInputs(plan, overrides, shield, showDone, timer)
+        }
+        val calChangesFlow = calendarRepository?.observeCalendarChanges()?.onStart { emit(Unit) } ?: flowOf(Unit)
+        val envFlow = combine(
             todayFlow,
             repository.syncStatus,
-        ) { arr ->
-            val date = arr[0] as LocalDate
-            val manifest = arr[1] as com.pulse.domain.model.PlanManifest?
-            @Suppress("UNCHECKED_CAST")
-            val progress = arr[2] as Map<Int, com.pulse.domain.model.TaskProgress>
-            @Suppress("UNCHECKED_CAST")
-            val overrides = arr[3] as Map<String, com.pulse.domain.model.DayOverride>
-            val shield = arr[4] as Boolean
-            val showDone = arr[5] as Boolean
-            val timer = arr[6] as com.pulse.system.TimerServiceState
-            val todayDate = arr[7] as LocalDate
-            val sync = arr[8] as com.pulse.data.sync.SyncStatus
+            settingsFlow,
+            calChangesFlow,
+        ) { todayDate, sync, settings, _ ->
+            EnvInputs(todayDate, sync, settings)
+        }
 
-            if (manifest == null) {
-                TodayUiState(selectedDate = date, isLoading = true, sync = sync)
-            } else {
-                val summary = DailyPlanEngine.computeDayView(date, manifest, progress, overrides, shield)
-                val phaseTitle = manifest.phases.firstOrNull { it.id == summary.planDay?.phaseId }?.title.orEmpty()
-                val upNext = summary.visibleTasks.firstOrNull { progress[it.id]?.completed != true }
-                val todayIso = todayDate.toString()
-                val dayByNum = manifest.days.associateBy { it.dayNumber }
-                val planStartIso = manifest.days.minOfOrNull { it.localDate } ?: todayIso
-                val windowStartIso = maxOf(planStartIso, todayDate.minusDays(BACKLOG_LOOKBACK_DAYS).toString())
-                val backlog = if (date != todayDate) {
-                    emptyList()
-                } else {
-                    manifest.tasks.filter { task ->
-                        val planned = dayByNum[task.dayNumber]?.localDate ?: return@filter false
-                        val effective = effectiveTaskDate(task.id, planned, overrides)
-                        effective >= windowStartIso && effective < todayIso &&
-                            progress[task.id]?.completed != true
-                    }
-                }
-                val backlogRecs = if (backlog.isEmpty()) {
-                    emptyList()
-                } else {
-                    SmartBacklogPlanner.plan(backlog, todayDate, manifest, progress, overrides)
-                }
-                val maxCandIso = todayDate.plusDays(BACKLOG_LOOKBACK_DAYS).toString()
-                val backlogCandDays = manifest.days
-                    .filter { it.localDate in todayIso..maxCandIso && !it.isExamDay }
-                    .sortedBy { it.localDate }
-                val nextExam = manifest.exams
-                    .mapNotNull { ex ->
-                        val d = ChronoUnit.DAYS.between(date, LocalDate.parse(ex.localDate))
-                        if (d >= 0) d to ex.title else null
-                    }
-                    .minByOrNull { it.first }
-                val countdownStr = nextExam?.let { (d, title) ->
-                    if (d == 0L) "امروز: $title" else "${d.toInt().toPersianDigits()} روز تا $title"
-                }
-
-                // Saturday-first week containing the selected date, with per-day completion.
-                val weekStart = date.minusDays(((date.dayOfWeek.value + 1) % 7).toLong())
-                val weekDates = (0L..6L).map { weekStart.plusDays(it) }
-                val weekIso = weekDates.map { it.toString() }.toSet()
-                val weekTasks = manifest.tasks.mapNotNull { t ->
-                    val planned = dayByNum[t.dayNumber]?.localDate ?: return@mapNotNull null
-                    val eff = effectiveTaskDate(t.id, planned, overrides)
-                    if (eff in weekIso) eff to t else null
-                }.groupBy({ it.first }, { it.second })
-                val weekStrip = weekDates.mapIndexed { i, d ->
-                    val ts = weekTasks[d.toString()].orEmpty()
-                    val total = ts.sumOf { it.minutes }
-                    val done = ts.filter { progress[it.id]?.completed == true }.sumOf { it.minutes }
-                    WeekDayChip(
-                        date = d,
-                        weekdayLabel = PERSIAN_WEEKDAYS[i],
-                        dayOfMonth = JalaliCalendar.fromLocalDate(d).day.toPersianDigits(),
-                        completion = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f,
-                        hasTasks = ts.isNotEmpty(),
-                        isToday = d == todayDate,
-                        isSelected = d == date,
-                    )
-                }
-
-                TodayUiState(
-                    selectedDate = date,
-                    jalaliHeader = JalaliCalendar.fromLocalDate(date).formatLongPersian(),
-                    dayNumber = summary.planDay?.dayNumber,
-                    phaseTitle = phaseTitle,
-                    examBanner = summary.planDay?.examTitle,
-                    nextExamCountdown = countdownStr,
-                    floorShieldOnly = shield,
-                    showCompleted = showDone,
-                    tasks = summary.visibleTasks,
-                    upNextTask = upNext,
-                    backlogTasks = backlog,
-                    backlogRecommendations = backlogRecs,
-                    backlogCandidateDays = backlogCandDays,
-                    allDays = manifest.days,
-                    progressMap = progress,
-                    completedMinutes = summary.completedMinutes,
-                    totalMinutes = summary.totalMinutes,
-                    completedFloorMinutes = summary.completedFloorMinutes,
-                    totalFloorMinutes = summary.totalFloorMinutes,
-                    isFloorComplete = summary.isFloorComplete,
-                    timer = timer,
-                    isLoading = false,
-                    today = todayDate,
-                    hasTasksForDay = summary.allTasksForDay.isNotEmpty(),
-                    weekStrip = weekStrip,
-                    sync = sync,
-                )
-            }
+        combine(baseFlow, metaFlow, envFlow) { base, meta, env ->
+            buildUiState(base, meta, env)
         }.onEach { next ->
             if (next.isFloorComplete && !lastFloorComplete) {
                 emitEffect(TodayEffect.PlayFloorCelebrationHaptic)
@@ -171,6 +119,179 @@ class TodayViewModel(
         }.launchIn(viewModelScope)
     }
 
+    private suspend fun buildUiState(
+        base: BaseInputs,
+        meta: MetaInputs,
+        env: EnvInputs,
+    ): TodayUiState {
+        val date = base.date
+        val todayDate = env.todayDate
+        val settings = env.settings
+        val localizedSubjects = base.subjects.map { s ->
+            s.copy(name = localizer.localizeSubject(s.name))
+        }
+        val subjectMap = localizedSubjects.associateBy { it.id }
+        val localizedItems = base.items.map { item ->
+            item.copy(title = localizer.localizeTaskTitle(item.title))
+        }
+        val dateIso = date.toString()
+        val dayOverride = meta.overrides[dateIso]
+        val defaultCap = meta.plan?.dailyCapMinutes ?: 240
+
+        val snapshot = UniversalPlanEngine.computeDaySnapshot(
+            date = date,
+            items = localizedItems,
+            completions = base.completions,
+            subjects = subjectMap,
+            dayOverride = dayOverride,
+            defaultDailyCapMinutes = defaultCap,
+        )
+
+        val visibleOccurrences = if (meta.shield) {
+            snapshot.scheduledItems.filter { it.item.priority == TaskPriority.ESSENTIAL }
+        } else {
+            snapshot.scheduledItems
+        }
+
+        val upNext = visibleOccurrences.firstOrNull { !it.done }
+        val overdue = if (date == todayDate) snapshot.overdueItems else emptyList()
+
+        val goalForDay = base.goals.firstOrNull { it.targetDate == dateIso }?.title
+        val nextGoal = base.goals
+            .filter { it.isPrimaryCountdown }
+            .mapNotNull { g ->
+                val d = runCatching { ChronoUnit.DAYS.between(date, LocalDate.parse(g.targetDate)) }.getOrNull()
+                if (d != null && d >= 0) d to g.title else null
+            }
+            .minByOrNull { it.first }
+        val countdownStr = nextGoal?.let { (d, title) ->
+            if (d == 0L) "امروز: $title" else "${d.toInt().toPersianDigits()} روز تا $title"
+        }
+
+        val planTotalDays = meta.plan?.let { p ->
+            val start = runCatching { LocalDate.parse(p.startDate) }.getOrNull()
+            val end = runCatching { LocalDate.parse(p.endDate) }.getOrNull()
+            if (start != null && end != null) ChronoUnit.DAYS.between(start, end).toInt().coerceAtLeast(0) + 1 else 0
+        } ?: 0
+        val planDayIndex = meta.plan?.let { p ->
+            val start = runCatching { LocalDate.parse(p.startDate) }.getOrNull() ?: return@let null
+            val idx = ChronoUnit.DAYS.between(start, date).toInt() + 1
+            if (idx in 1..planTotalDays) idx else null
+        }
+
+        // Saturday-first week strip
+        val weekStart = date.minusDays(((date.dayOfWeek.value + 1) % 7).toLong())
+        val weekDates = (0L..6L).map { weekStart.plusDays(it) }
+        val weekStrip = weekDates.mapIndexed { i, d ->
+            val daySnap = UniversalPlanEngine.computeDaySnapshot(
+                date = d,
+                items = localizedItems,
+                completions = base.completions,
+                subjects = subjectMap,
+                dayOverride = meta.overrides[d.toString()],
+                defaultDailyCapMinutes = defaultCap,
+            )
+            WeekDayChip(
+                date = d,
+                weekdayLabel = PERSIAN_WEEKDAYS[i],
+                dayOfMonth = JalaliCalendar.fromLocalDate(d).day.toPersianDigits(),
+                completion = daySnap.progressFraction,
+                hasTasks = daySnap.scheduledItems.isNotEmpty(),
+                isToday = d == todayDate,
+                isSelected = d == date,
+                isRedDay = IranianHolidays.isRedDay(d),
+                holidayTitle = IranianHolidays.officialHolidayTitle(d),
+            )
+        }
+
+        // Calendar markers across -35..+45 days + goal dates
+        val goalByIso = base.goals.associateBy { it.targetDate }
+        val calendarDates = buildSet {
+            (-35L..45L).forEach { add(date.plusDays(it)) }
+            base.goals.forEach { g -> runCatching { LocalDate.parse(g.targetDate) }.getOrNull()?.let(::add) }
+        }
+        val calendarDays = calendarDates.associate { d ->
+            val iso = d.toString()
+            val daySnap = UniversalPlanEngine.computeDaySnapshot(
+                date = d,
+                items = localizedItems,
+                completions = base.completions,
+                subjects = subjectMap,
+                dayOverride = meta.overrides[iso],
+                defaultDailyCapMinutes = defaultCap,
+            )
+            iso to TodayDayMarker(
+                plannedMinutes = daySnap.plannedMinutes,
+                completedMinutes = daySnap.completedMinutes,
+                completedCount = daySnap.scheduledItems.count { it.done },
+                totalCount = daySnap.scheduledItems.size,
+                examTitle = goalByIso[iso]?.title,
+            )
+        }
+
+        val showOnboarding = !editionConfig.isPersonal &&
+            !settings.hasCompletedOnboarding &&
+            !settings.isDemoMode &&
+            base.items.isEmpty()
+
+        val allCalEvents = if (calendarRepository != null && settings.calendarSyncEnabled && settings.selectedCalendarIds.isNotEmpty()) {
+            calendarRepository.getEventsInRange(
+                startDate = date.minusDays(35),
+                endDate = date.plusDays(45),
+                calendarIds = settings.selectedCalendarIds,
+            )
+        } else {
+            emptyList()
+        }
+        val zone = ZoneId.systemDefault()
+        val selectedEvents = allCalEvents.filter { ev ->
+            val evStart = Instant.ofEpochMilli(ev.startEpochMillis).atZone(zone).toLocalDate()
+            val evEnd = Instant.ofEpochMilli((ev.endEpochMillis - 1L).coerceAtLeast(ev.startEpochMillis)).atZone(zone).toLocalDate()
+            !date.isBefore(evStart) && !date.isAfter(evEnd)
+        }
+        val calEventDates = allCalEvents.map { ev ->
+            Instant.ofEpochMilli(ev.startEpochMillis).atZone(zone).toLocalDate().toString()
+        }.toSet()
+
+        return TodayUiState(
+            selectedDate = date,
+            jalaliHeader = JalaliCalendar.fromLocalDate(date).formatLongPersian(),
+            dayNumber = planDayIndex,
+            totalPlanDays = planTotalDays,
+            phaseTitle = meta.plan?.title.orEmpty(),
+            examBanner = goalForDay,
+            nextExamCountdown = countdownStr,
+            floorShieldOnly = meta.shield,
+            showCompleted = meta.showDone,
+            occurrences = visibleOccurrences,
+            upNextOccurrence = upNext,
+            overdueOccurrences = overdue,
+            inboxCount = snapshot.inboxCount,
+            subjects = localizedSubjects.filter { !it.isArchived },
+            goals = base.goals,
+            completedMinutes = snapshot.completedMinutes,
+            totalMinutes = snapshot.plannedMinutes,
+            completedFloorMinutes = snapshot.essentialCompletedMinutes,
+            totalFloorMinutes = snapshot.essentialTotalMinutes,
+            dailyCapMinutes = snapshot.dailyCapMinutes,
+            isFloorComplete = snapshot.isEssentialComplete,
+            isDemoMode = settings.isDemoMode,
+            showOnboarding = showOnboarding,
+            enablePrivateSync = editionConfig.enablePrivateSync,
+            timer = meta.timer,
+            ambientNoiseMode = settings.ambientNoiseMode,
+            isLoading = false,
+            today = todayDate,
+            hasTasksForDay = snapshot.scheduledItems.isNotEmpty(),
+            weekStrip = weekStrip,
+            calendarDays = calendarDays,
+            calendarEvents = selectedEvents,
+            calendarEventDates = calEventDates,
+            settings = env.settings,
+            sync = env.sync,
+        )
+    }
+
     override fun onIntent(intent: TodayIntent) {
         when (intent) {
             is TodayIntent.ShiftDay -> selectedDate.value = selectedDate.value.plusDays(intent.deltaDays)
@@ -178,104 +299,195 @@ class TodayViewModel(
             is TodayIntent.SelectDate -> selectedDate.value = intent.date
             TodayIntent.ToggleFloorShield -> floorShield.value = !floorShield.value
             TodayIntent.ToggleShowCompleted -> showCompleted.value = !showCompleted.value
-            is TodayIntent.ToggleTask -> launchGuarded(
+            is TodayIntent.ToggleItem -> launchGuarded(
                 onError = { launchGuarded { emitEffect(TodayEffect.ShowError(it)) } }
             ) {
-                repository.toggleTaskDone(intent.taskId, intent.completed)
+                repository.toggleItemCompletion(intent.itemId, intent.occurrenceKey, intent.completed)
                 if (intent.completed) {
-                    emitEffect(TodayEffect.ShowUndo("تسک انجام شد", TodayIntent.ToggleTask(intent.taskId, false)))
+                    val soundOn = prefs?.settings?.first()?.soundEffectsEnabled ?: false
+                    if (soundOn) audio?.playTaskDone()
+                    emitEffect(
+                        TodayEffect.ShowUndo(
+                            "وظیفه انجام شد",
+                            TodayIntent.ToggleItem(intent.itemId, intent.occurrenceKey, false),
+                        ),
+                    )
                 }
             }
-            is TodayIntent.MoveTaskToDate -> launchGuarded {
-                val src = state.value.selectedDate.toString()
-                repository.moveTaskToDate(src, intent.task.id, intent.targetDate)
-                emitEffect(TodayEffect.ShowUndo("تسک منتقل شد", TodayIntent.UndoMoves(listOf(src to intent.task.id))))
+            is TodayIntent.MoveItemToDate -> launchGuarded {
+                val prevDate = repository.studyItems.first().firstOrNull { it.id == intent.itemId }?.scheduledDate
+                repository.moveItemToDate(intent.itemId, intent.targetDate)
+                emitEffect(TodayEffect.ShowUndo("وظیفه منتقل شد", TodayIntent.UndoItemMoves(listOf(intent.itemId to prevDate))))
+            }
+            is TodayIntent.UndoItemMoves -> launchGuarded {
+                for ((itemId, prevDate) in intent.moves) {
+                    repository.moveItemToDate(itemId, prevDate)
+                }
+            }
+            is TodayIntent.SaveStudyItem -> launchGuarded {
+                repository.upsertStudyItem(intent.item)
+                emitEffect(TodayEffect.ShowMessage("ذخیره شد"))
+            }
+            is TodayIntent.DeleteStudyItem -> launchGuarded {
+                repository.deleteStudyItem(intent.itemId)
+                emitEffect(TodayEffect.ShowMessage("وظیفه حذف شد"))
+            }
+            is TodayIntent.SaveSubject -> launchGuarded {
+                repository.upsertSubject(intent.subject)
+            }
+            is TodayIntent.SaveGoal -> launchGuarded {
+                repository.upsertGoalEvent(intent.goal)
             }
             TodayIntent.PullBacklogToToday -> launchGuarded {
                 val dst = todayFlow.value.toString()
-                val current = state.value
-                val dayByNum = current.allDays.associateBy { it.dayNumber }
-                val overrides = repository.dayOverridesMap.first()
-                val moves = current.backlogTasks.mapNotNull { t ->
-                    val planned = dayByNum[t.dayNumber]?.localDate ?: return@mapNotNull null
-                    val src = effectiveTaskDate(t.id, planned, overrides)
-                    if (src == dst) return@mapNotNull null
-                    repository.moveTaskToDate(src, t.id, dst)
-                    src to t.id
+                val overdue = state.value.overdueOccurrences
+                val moves = overdue.mapNotNull { occ ->
+                    val prev = occ.item.scheduledDate ?: return@mapNotNull null
+                    if (prev == dst) return@mapNotNull null
+                    repository.moveItemToDate(occ.item.id, dst)
+                    occ.item.id to prev
                 }
                 if (moves.isNotEmpty()) {
                     emitEffect(
                         TodayEffect.ShowUndo(
-                            "${moves.size.toPersianDigits()} تسک به امروز منتقل شد",
-                            TodayIntent.UndoMoves(moves),
-                        )
+                            "${moves.size.toPersianDigits()} وظیفه به امروز منتقل شد",
+                            TodayIntent.UndoItemMoves(moves),
+                        ),
                     )
                 }
             }
-            is TodayIntent.UndoMoves -> launchGuarded {
-                for ((src, taskId) in intent.moves) repository.undoMoveTask(src, taskId)
-            }
             is TodayIntent.ApplyBacklogDecisions -> launchGuarded {
-                val moves = mutableListOf<Pair<String, Int>>()
-                val doneIds = mutableListOf<Int>()
+                val moves = mutableListOf<Pair<String, String?>>()
+                val doneItems = mutableListOf<Pair<String, String>>()
                 for (decision in intent.decisions) {
+                    val item = decision.occurrence.item
                     when (decision) {
-                        is BacklogDecision.Move -> {
-                            if (decision.sourceDate != decision.targetDate) {
-                                repository.moveTaskToDate(decision.sourceDate, decision.task.id, decision.targetDate)
-                                moves += decision.sourceDate to decision.task.id
+                        is UniversalBacklogDecision.Move -> {
+                            if (item.scheduledDate != decision.targetDate) {
+                                moves += item.id to item.scheduledDate
+                                repository.moveItemToDate(item.id, decision.targetDate)
                             }
                         }
-                        is BacklogDecision.MarkDone -> {
-                            repository.toggleTaskDone(decision.task.id, true, decision.task.minutes)
-                            doneIds += decision.task.id
+                        is UniversalBacklogDecision.MarkDone -> {
+                            val key = decision.occurrence.occurrenceKey
+                            repository.toggleItemCompletion(item.id, key, true, item.estimatedMinutes)
+                            doneItems += item.id to key
                         }
                     }
                 }
-                val count = moves.size + doneIds.size
+                val count = moves.size + doneItems.size
                 if (count > 0) {
                     emitEffect(
                         TodayEffect.ShowUndo(
-                            "${count.toPersianDigits()} تسک تنظیم شد",
-                            TodayIntent.UndoBacklogDecisions(moves, doneIds),
+                            "${count.toPersianDigits()} وظیفه تنظیم شد",
+                            TodayIntent.UndoBacklogDecisions(moves, doneItems),
                         ),
                     )
                 }
             }
             is TodayIntent.UndoBacklogDecisions -> launchGuarded {
-                for ((src, taskId) in intent.moves) repository.undoMoveTask(src, taskId)
-                for (taskId in intent.completedTaskIds) repository.toggleTaskDone(taskId, false, 0)
+                for ((itemId, prevDate) in intent.moves) {
+                    repository.moveItemToDate(itemId, prevDate)
+                }
+                for ((itemId, key) in intent.completedItems) {
+                    repository.toggleItemCompletion(itemId, key, false, 0)
+                }
             }
             is TodayIntent.StartFocus -> launchGuarded {
+                val occ = intent.occurrence
                 FocusTimerService.start(
                     context = appContext,
-                    taskId = intent.task.id,
-                    title = intent.task.title,
-                    subject = intent.task.subject,
-                    minutes = intent.customMinutes ?: intent.task.minutes.coerceAtLeast(1),
+                    taskId = occ.item.legacyTaskId,
+                    title = occ.item.title,
+                    subject = occ.subject?.name ?: "عمومی",
+                    minutes = intent.customMinutes ?: occ.item.estimatedMinutes.coerceAtLeast(1),
+                    itemId = occ.item.id,
+                    occurrenceKey = occ.occurrenceKey,
                 )
-                emitEffect(TodayEffect.OpenTimer(intent.task.id))
+                emitEffect(TodayEffect.OpenTimer(occ.item.id))
             }
+            is TodayIntent.StartPomodoro -> launchGuarded {
+                val occ = intent.occurrence
+                FocusTimerService.startPomodoro(
+                    context = appContext,
+                    taskId = occ?.item?.legacyTaskId,
+                    title = occ?.item?.title ?: "مطالعه آزاد پومودورو",
+                    subject = occ?.subject?.name ?: "عمومی",
+                    workMinutes = intent.workMinutes,
+                    shortBreakMinutes = intent.shortBreakMinutes,
+                    longBreakMinutes = intent.longBreakMinutes,
+                    totalRounds = intent.totalRounds,
+                    itemId = occ?.item?.id,
+                    occurrenceKey = occ?.occurrenceKey,
+                )
+                emitEffect(TodayEffect.OpenTimer(occ?.item?.id))
+            }
+            TodayIntent.SkipBreak -> FocusTimerService.skipBreak(appContext)
             TodayIntent.TogglePauseTimer -> FocusTimerService.togglePause(appContext)
+            TodayIntent.Add1MinTimer -> FocusTimerService.add1Min(appContext)
             TodayIntent.Add5MinTimer -> FocusTimerService.add5Min(appContext)
             TodayIntent.FinishTimer -> FocusTimerService.finish(appContext)
+            TodayIntent.CancelTimer -> FocusTimerService.stop(appContext)
+            is TodayIntent.SetAmbientNoise -> launchGuarded {
+                prefs?.setAmbientNoiseMode(intent.mode)
+                FocusTimerService.syncAmbient(appContext)
+            }
             TodayIntent.SyncNow -> launchGuarded(
                 onError = { launchGuarded { emitEffect(TodayEffect.ShowError(it)) } }
             ) {
                 repository.syncNow()
             }
+            is TodayIntent.SetDemoMode -> launchGuarded {
+                repository.setDemoMode(intent.enabled)
+                if (!intent.enabled) {
+                    prefs?.setOnboardingDone(true)
+                }
+            }
+            TodayIntent.CompleteOnboarding -> launchGuarded {
+                prefs?.setOnboardingDone(true)
+            }
+            is TodayIntent.OnboardingSetDarkMode -> launchGuarded {
+                prefs?.setDarkMode(intent.mode)
+            }
+            is TodayIntent.OnboardingSetAccentPreset -> launchGuarded {
+                prefs?.setAccentPreset(intent.preset)
+            }
+            is TodayIntent.OnboardingSetReviewBox -> launchGuarded {
+                prefs?.setReviewBoxEnabled(intent.enabled)
+            }
+            is TodayIntent.OnboardingSetCalendarSync -> launchGuarded {
+                prefs?.setCalendarSyncEnabled(intent.enabled)
+                if (intent.enabled && calendarRepository?.hasReadPermission() == true) {
+                    val cals = calendarRepository.listDeviceCalendars()
+                    if (cals.isNotEmpty()) {
+                        prefs?.setSelectedCalendarIds(cals.map { it.id }.toSet())
+                    }
+                }
+            }
         }
     }
+
+    private data class BaseInputs(
+        val date: LocalDate,
+        val subjects: List<Subject>,
+        val items: List<StudyItem>,
+        val completions: Map<Pair<String, String>, ItemCompletion>,
+        val goals: List<GoalEvent>,
+    )
+
+    private data class MetaInputs(
+        val plan: StudyPlan?,
+        val overrides: Map<String, DayOverride>,
+        val shield: Boolean,
+        val showDone: Boolean,
+        val timer: TimerServiceState,
+    )
+
+    private data class EnvInputs(
+        val todayDate: LocalDate,
+        val sync: SyncStatus,
+        val settings: PulseSettings,
+    )
 }
 
-/** Backlog only looks this far back, so an old plan doesn't flood today with stale tasks. */
-private const val BACKLOG_LOOKBACK_DAYS = 14L
-
-internal fun effectiveTaskDate(
-    taskId: Int,
-    plannedDate: String,
-    overrides: Map<String, com.pulse.domain.model.DayOverride>,
-): String = com.pulse.domain.engine.resolveEffectiveTaskDate(taskId, plannedDate, overrides)
-
-/** Saturday-first single-letter weekday labels. */
 private val PERSIAN_WEEKDAYS = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")

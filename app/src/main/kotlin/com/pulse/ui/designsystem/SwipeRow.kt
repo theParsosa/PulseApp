@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -66,6 +67,7 @@ fun SwipeRow(
     leftColor: Color = MaterialTheme.colorScheme.tertiaryContainer,
     rightIcon: ImageVector = Icons.Rounded.Check,
     leftIcon: ImageVector = Icons.Rounded.EventRepeat,
+    shape: Shape = RoundedCornerShape(20.dp),
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
@@ -98,7 +100,7 @@ fun SwipeRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(shape)
             .drawBehind {
                 val o = offsetPx
                 if (o != 0f) drawRect(if (o > 0f) rightColor else leftColor)

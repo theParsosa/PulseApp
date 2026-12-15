@@ -3,12 +3,14 @@ package com.pulse.feature.today
 import android.content.Context
 import androidx.room.Room
 import app.cash.turbine.test
-import com.pulse.data.database.PulseDatabase
-import com.pulse.data.network.PulseApiClient
+import com.pulse.core.edition.CloudSyncProvider
+import com.pulse.core.edition.ExternalScoreSummary
+import com.pulse.core.edition.ExternalScoreTracker
+import com.pulse.core.edition.PlanSeeder
+import com.pulse.data.database.PulseDatabaseHolder
+import com.pulse.data.database.UniversalDao
 import com.pulse.data.preferences.PulsePreferences
 import com.pulse.data.sync.PulseRepository
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respondOk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -27,27 +29,39 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class TodayViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
-    private lateinit var db: PulseDatabase
+    private lateinit var holder: PulseDatabaseHolder
     private lateinit var vm: TodayViewModel
 
     @Before
     fun setup() {
         Dispatchers.setMain(dispatcher)
         val context: Context = RuntimeEnvironment.getApplication()
-        db = Room.inMemoryDatabaseBuilder(context, PulseDatabase::class.java).allowMainThreadQueries().build()
+        val prefs = PulsePreferences(context)
+        holder = PulseDatabaseHolder(context, prefs)
         val repo = PulseRepository(
             context = context,
-            planDao = db.planDao(),
-            userDao = db.userDao(),
-            prefs = PulsePreferences(context),
-            api = PulseApiClient(MockEngine { respondOk("{}") }),
+            dbHolder = holder,
+            prefs = prefs,
+            planSeeder = object : PlanSeeder {
+                override suspend fun ensureSeededIfNeeded(dao: UniversalDao) = Unit
+            },
+            cloudSync = object : CloudSyncProvider {
+                override val isSupported = false
+                override suspend fun syncNow() = Result.success(Unit)
+                override suspend fun login(baseUrl: String, password: String) = Result.success(Unit)
+            },
+            externalScoreTracker = object : ExternalScoreTracker {
+                override val isEnabled = false
+                override suspend fun fetchLatestSummary() = Result.success<ExternalScoreSummary?>(null)
+            },
         )
         vm = TodayViewModel(context, repo)
     }
 
     @After
     fun teardown() {
-        db.close()
+        holder.realDb.close()
+        holder.demoDb.close()
         Dispatchers.resetMain()
     }
 

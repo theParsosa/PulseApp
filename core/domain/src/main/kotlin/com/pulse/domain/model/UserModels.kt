@@ -31,6 +31,7 @@ data class StudySession(
     val endedAt: Long,
     val updatedAt: Long,
     val deletedAt: Long? = null,
+    val itemId: String? = null,
 )
 
 @Serializable
@@ -46,6 +47,7 @@ data class ErrorCard(
     val dueDate: String, // YYYY-MM-DD
     val updatedAt: Long,
     val deletedAt: Long? = null,
+    val subjectId: String? = null,
 )
 
 @Serializable

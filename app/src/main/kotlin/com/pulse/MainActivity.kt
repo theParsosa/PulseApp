@@ -10,35 +10,52 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -47,21 +64,38 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pulse.data.preferences.PulsePreferences
 import com.pulse.data.preferences.PulseSettings
+import androidx.compose.material.icons.rounded.ViewAgenda
 import com.pulse.feature.analytics.AnalyticsRoute
 import com.pulse.feature.analytics.AnalyticsViewModel
+import com.pulse.feature.calendar.CalendarRoute
+import com.pulse.feature.calendar.CalendarViewModel
+import com.pulse.feature.common.SubjectManagerSheet
+import com.pulse.feature.common.TaskEditorSheet
 import com.pulse.feature.errors.ErrorsIntent
 import com.pulse.feature.errors.ErrorsRoute
 import com.pulse.feature.errors.ErrorsViewModel
+import com.pulse.feature.plan.PlanIntent
 import com.pulse.feature.plan.PlanRoute
+import com.pulse.feature.plan.PlanViewMode
 import com.pulse.feature.plan.PlanViewModel
 import com.pulse.feature.settings.SettingsScreen
 import com.pulse.feature.settings.SettingsViewModel
+import com.pulse.feature.today.CancelFocusConfirmDialog
 import com.pulse.feature.today.FocusTimerScreen
+import com.pulse.feature.today.TodayIntent
 import com.pulse.feature.today.TodayRoute
 import com.pulse.feature.today.TodayViewModel
+import com.pulse.feature.today.focusSharedKey
+import com.pulse.domain.text.bidiIsolate
+import com.pulse.domain.text.toPersianDigits
+import com.pulse.domain.text.toPersianTaskTitle
+import com.pulse.system.PomodoroPhase
+import com.pulse.system.StudyReminderScheduler
 import com.pulse.system.ErrorAttachmentStore
+import com.pulse.system.FocusTimerService
 import com.pulse.ui.designsystem.DockDestination
 import com.pulse.ui.designsystem.ExpressiveDock
+import com.pulse.ui.designsystem.FocusMiniBar
 import com.pulse.ui.designsystem.OrionMessage
 import com.pulse.ui.designsystem.PulseTheme
 import kotlinx.coroutines.delay
@@ -85,11 +119,20 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by prefs.settings.collectAsStateWithLifecycle(initialValue = PulseSettings())
+            LaunchedEffect(settings.reminderEnabled, settings.reminderHour, settings.reminderMinute) {
+                StudyReminderScheduler.sync(
+                    this@MainActivity,
+                    settings.reminderEnabled,
+                    settings.reminderHour,
+                    settings.reminderMinute,
+                )
+            }
             PulseTheme(
                 darkMode = settings.darkMode,
                 oledBlack = settings.oledBlack,
                 dynamicColor = settings.dynamicColor,
                 calmMotion = settings.calmMotion,
+                accentPreset = settings.accentPreset,
             ) {
                 PulseRoot(
                     openSnapErrorOnStart = snapShortcut,
@@ -106,14 +149,21 @@ private fun PulseRoot(
     attachmentStore: ErrorAttachmentStore,
 ) {
     val todayVm: TodayViewModel = koinViewModel()
+    val calendarVm: CalendarViewModel = koinViewModel()
     val planVm: PlanViewModel = koinViewModel()
     val errorsVm: ErrorsViewModel = koinViewModel()
     val analyticsVm: AnalyticsViewModel = koinViewModel()
     val settingsVm: SettingsViewModel = koinViewModel()
+    val settingsState by settingsVm.state.collectAsStateWithLifecycle()
+    val todayState by todayVm.state.collectAsStateWithLifecycle()
+    val showReviewBox = settingsState.settings.reviewBoxEnabled
+    val fabOnRight = settingsState.settings.fabOnRight
+    var showGlobalTaskEditor by remember { mutableStateOf(false) }
+    var showGlobalSubjectManager by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(
-        initialPage = if (openSnapErrorOnStart) 2 else 0,
+        initialPage = if (openSnapErrorOnStart && showReviewBox) 2 else 0,
         pageCount = { 4 },
     )
     var overlay by remember { mutableStateOf<OverlayDest?>(null) }
@@ -127,7 +177,12 @@ private fun PulseRoot(
     }
 
     LaunchedEffect(openSnapErrorOnStart) {
-        if (openSnapErrorOnStart) errorsVm.onIntent(ErrorsIntent.OpenCapture(true))
+        if (openSnapErrorOnStart) {
+            if (showReviewBox) {
+                planVm.onIntent(PlanIntent.SetViewMode(PlanViewMode.REVIEW))
+            }
+            errorsVm.onIntent(ErrorsIntent.OpenCapture(true))
+        }
     }
 
     // G20: queued messages (no overwrite), optional action (Undo), longer dwell when actionable.
@@ -160,6 +215,24 @@ private fun PulseRoot(
     }
 
     var dockVisible by remember { mutableStateOf(true) }
+    val timerState by FocusTimerService.timerState.collectAsStateWithLifecycle()
+    var lastTimerTaskId by remember { mutableIntStateOf(-1) }
+    if (overlay is OverlayDest.Timer) {
+        lastTimerTaskId = (overlay as OverlayDest.Timer).taskId
+    } else if (timerState.isRunning) {
+        lastTimerTaskId = timerState.taskId ?: -1
+    }
+    var showMiniBarCancelConfirm by remember { mutableStateOf(false) }
+    LaunchedEffect(timerState.isRunning) {
+        if (!timerState.isRunning) showMiniBarCancelConfirm = false
+    }
+    val showMiniBar = timerState.isRunning && overlay !is OverlayDest.Timer
+    val showDock = dockVisible && overlay == null
+    val miniBarBottom by animateDpAsState(
+        targetValue = if (showDock) 88.dp else 16.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f),
+        label = "miniBarBottom",
+    )
     // B4: never strand the user without navigation — a new page (which may be too
     // short to scroll) or a closed overlay always brings the dock back.
     LaunchedEffect(pagerState.currentPage, overlay) {
@@ -177,15 +250,15 @@ private fun PulseRoot(
 
     val dockLabels = listOf(
         stringResource(R.string.tab_today),
+        stringResource(R.string.tab_calendar),
         stringResource(R.string.tab_plan),
-        stringResource(R.string.tab_errors),
         stringResource(R.string.tab_analytics),
     )
     val destinations = remember(dockLabels) {
         listOf(
             DockDestination("today", dockLabels[0], Icons.Rounded.Today),
-            DockDestination("plan", dockLabels[1], Icons.Rounded.CalendarMonth),
-            DockDestination("errors", dockLabels[2], Icons.Rounded.ErrorOutline),
+            DockDestination("calendar", dockLabels[1], Icons.Rounded.CalendarMonth),
+            DockDestination("plan", dockLabels[2], Icons.Rounded.ViewAgenda),
             DockDestination("analytics", dockLabels[3], Icons.Rounded.Analytics),
         )
     }
@@ -209,12 +282,12 @@ private fun PulseRoot(
             ) {
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 3,
+                beyondViewportPageCount = 4,
                 userScrollEnabled = true,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
-                when (page) {
-                    0 -> TodayRoute(
+                when {
+                    page == 0 -> TodayRoute(
                         viewModel = todayVm,
                         sharedScope = this@SharedTransitionLayout,
                         openTimerTaskId = (overlay as? OverlayDest.Timer)?.taskId,
@@ -223,17 +296,25 @@ private fun PulseRoot(
                         onShowMessage = { postMessage(PulseMessage(it)) },
                         onShowUndo = postUndo,
                     )
-                    1 -> PlanRoute(
+                    page == 1 -> CalendarRoute(
+                        viewModel = calendarVm,
+                        onOpenSettings = { overlay = OverlayDest.Settings },
+                    )
+                    page == 2 -> PlanRoute(
                         viewModel = planVm,
                         onOpenSettings = { overlay = OverlayDest.Settings },
                         onShowMessage = { postMessage(PulseMessage(it)) },
                         onShowUndo = postUndo,
-                    )
-                    2 -> ErrorsRoute(
-                        viewModel = errorsVm,
-                        attachmentStore = attachmentStore,
-                        onShowMessage = { postMessage(PulseMessage(it)) },
-                        onShowUndo = postUndo,
+                        reviewBoxEnabled = showReviewBox,
+                        reviewContent = {
+                            ErrorsRoute(
+                                viewModel = errorsVm,
+                                attachmentStore = attachmentStore,
+                                onShowMessage = { postMessage(PulseMessage(it)) },
+                                onShowUndo = postUndo,
+                                embedded = true,
+                            )
+                        },
                     )
                     else -> AnalyticsRoute(
                         viewModel = analyticsVm,
@@ -243,45 +324,181 @@ private fun PulseRoot(
                 }
             }
 
-            ExpressiveDock(
-                destinations = destinations,
-                currentIndex = pagerState.targetPage,
-                visible = dockVisible && overlay == null,
-                onSelectIndex = { idx ->
-                    scope.launch {
-                        dockVisible = true
-                        pagerState.animateScrollToPage(idx, animationSpec = tabScrollSpec)
-                    }
-                },
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 16.dp),
-            )
-
-            AnimatedVisibility(
-                visible = overlay != null,
-                enter = slideInVertically(overlaySpatial) { it / 6 } + fadeIn(overlayFade),
-                exit = slideOutVertically(overlaySpatial) { it / 6 } + fadeOut(overlayFade),
+                    .padding(bottom = 16.dp, start = 12.dp, end = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                when (val ov = overlay) {
-                    OverlayDest.Settings -> SettingsScreen(
-                        viewModel = settingsVm,
-                        onBack = { overlay = null },
-                        onShowMessage = { postMessage(PulseMessage(it)) },
-                    )
-                    is OverlayDest.Timer -> FocusTimerScreen(
-                        taskId = ov.taskId,
-                        viewModel = todayVm,
-                        sharedScope = this@SharedTransitionLayout,
-                        animatedScope = this@AnimatedVisibility,
-                        onBack = { overlay = null },
-                    )
-                    null -> Unit
+                val addTaskFab: @Composable () -> Unit = {
+                    AnimatedVisibility(
+                        visible = showDock,
+                        enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.8f),
+                        exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.8f),
+                        modifier = Modifier.requiredSize(58.dp),
+                    ) {
+                        Surface(
+                            onClick = { showGlobalTaskEditor = true },
+                            shape = CircleShape,
+                            modifier = Modifier.requiredSize(58.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            shadowElevation = 6.dp,
+                            tonalElevation = 4.dp,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = "افزودن وظیفه",
+                                    modifier = Modifier.size(26.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                if (fabOnRight) {
+                    addTaskFab()
+                }
+                ExpressiveDock(
+                    destinations = destinations,
+                    currentIndex = pagerState.targetPage,
+                    visible = showDock,
+                    onSelectIndex = { idx ->
+                        scope.launch {
+                            dockVisible = true
+                            pagerState.animateScrollToPage(idx, animationSpec = tabScrollSpec)
+                        }
+                    },
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (!fabOnRight) {
+                    addTaskFab()
                 }
             }
 
+            AnimatedVisibility(
+                visible = showMiniBar,
+                enter = fadeIn(tween(200)),
+                exit = fadeOut(tween(180)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = miniBarBottom),
+            ) {
+                val mins = timerState.remainingSeconds / 60
+                val secs = timerState.remainingSeconds % 60
+                val countdown = "${mins.toString().padStart(2, '0').toPersianDigits()}:${secs.toString().padStart(2, '0').toPersianDigits()}"
+                val progress = if (timerState.totalSeconds <= 0) 0f
+                else ((timerState.totalSeconds - timerState.remainingSeconds).toFloat() / timerState.totalSeconds).coerceIn(0f, 1f)
+                val containerSharedMod = with(this@SharedTransitionLayout) {
+                    Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = focusSharedKey(timerState.taskId ?: -1)),
+                        animatedVisibilityScope = this@AnimatedVisibility,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        boundsTransform = { _, _ -> spring(dampingRatio = 0.86f, stiffness = 380f) },
+                        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Crop, Alignment.Center),
+                        clipInOverlayDuringTransition = OverlayClip(CircleShape),
+                    )
+                }
+                val isBreak = timerState.isPomodoroMode && timerState.pomodoroPhase != PomodoroPhase.WORK
+                val phaseLabel = if (timerState.isPomodoroMode) {
+                    if (isBreak) "استراحت" else "دور ${timerState.pomodoroRound.toPersianDigits()}"
+                } else {
+                    null
+                }
+                FocusMiniBar(
+                    title = timerState.taskTitle.ifBlank { stringResource(R.string.focus_default_title) }
+                        .toPersianTaskTitle().bidiIsolate(),
+                    countdownText = countdown,
+                    progress = progress,
+                    isPaused = timerState.isPaused,
+                    phaseLabel = phaseLabel,
+                    isBreak = isBreak,
+                    onOpenTimer = { overlay = OverlayDest.Timer(timerState.taskId ?: -1) },
+                    onTogglePause = { todayVm.onIntent(TodayIntent.TogglePauseTimer) },
+                    onAdd1Min = { todayVm.onIntent(TodayIntent.Add1MinTimer) },
+                    onCancelTimer = { showMiniBarCancelConfirm = true },
+                    modifier = containerSharedMod,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = overlay == OverlayDest.Settings,
+                enter = slideInVertically(overlaySpatial) { it / 6 } + fadeIn(overlayFade),
+                exit = slideOutVertically(overlaySpatial) { it / 6 } + fadeOut(overlayFade),
+            ) {
+                SettingsScreen(
+                    viewModel = settingsVm,
+                    onBack = { overlay = null },
+                    onShowMessage = { postMessage(PulseMessage(it)) },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = overlay is OverlayDest.Timer,
+                enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.94f),
+                exit = if (timerState.isRunning) {
+                    fadeOut(tween(200))
+                } else {
+                    slideOutVertically(overlaySpatial) { it / 8 } + scaleOut(targetScale = 0.88f) + fadeOut(tween(200))
+                },
+            ) {
+                FocusTimerScreen(
+                    taskId = lastTimerTaskId,
+                    viewModel = todayVm,
+                    sharedScope = this@SharedTransitionLayout,
+                    animatedScope = this@AnimatedVisibility,
+                    onBack = { overlay = null },
+                )
+            }
+
+            if (showMiniBarCancelConfirm) {
+                CancelFocusConfirmDialog(
+                    onDismiss = { showMiniBarCancelConfirm = false },
+                    onConfirmCancel = {
+                        showMiniBarCancelConfirm = false
+                        todayVm.onIntent(TodayIntent.CancelTimer)
+                    },
+                )
+            }
+
+            if (showGlobalTaskEditor) {
+                TaskEditorSheet(
+                    initialItem = null,
+                    subjects = todayState.subjects,
+                    defaultDate = todayState.selectedDate.toString(),
+                    reviewBoxEnabled = showReviewBox,
+                    onDismiss = { showGlobalTaskEditor = false },
+                    onSave = { item ->
+                        todayVm.onIntent(TodayIntent.SaveStudyItem(item))
+                        postMessage(PulseMessage("وظیفه ذخیره شد"))
+                    },
+                    onDuplicate = { copy -> todayVm.onIntent(TodayIntent.SaveStudyItem(copy)) },
+                    onDelete = { id -> todayVm.onIntent(TodayIntent.DeleteStudyItem(id)) },
+                    onRequestNewSubject = { showGlobalSubjectManager = true },
+                )
+            }
+
+            if (showGlobalSubjectManager) {
+                SubjectManagerSheet(
+                    initialSubject = null,
+                    existingCount = todayState.subjects.size,
+                    onDismiss = { showGlobalSubjectManager = false },
+                    onSave = { subject -> todayVm.onIntent(TodayIntent.SaveSubject(subject)) },
+                )
+            }
+
             currentMessage?.let { msg ->
+                val messageBottom = when {
+                    overlay != null -> 16.dp
+                    showMiniBar && showDock -> 144.dp
+                    showDock || showMiniBar -> 88.dp
+                    else -> 16.dp
+                }
                 OrionMessage(
                     message = msg.text,
                     actionLabel = msg.actionLabel,
@@ -289,7 +506,7 @@ private fun PulseRoot(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = if (overlay == null) 88.dp else 16.dp),
+                        .padding(bottom = messageBottom),
                 )
             }
         }

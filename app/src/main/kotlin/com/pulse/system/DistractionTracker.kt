@@ -50,8 +50,11 @@ class DistractionTracker(private val context: Context) {
         context.startActivity(intent)
     }
 
-    fun queryTodaySummary(today: LocalDate = LocalDate.now()): DistractionSummary {
-        if (!hasUsageAccess()) {
+    fun queryTodaySummary(
+        today: LocalDate = LocalDate.now(),
+        monitoredPackages: Set<String> = defaultDistractors,
+    ): DistractionSummary {
+        if (!hasUsageAccess() || monitoredPackages.isEmpty()) {
             return DistractionSummary(today.toString(), 0, emptyList())
         }
         val zone = ZoneId.systemDefault()
@@ -72,7 +75,7 @@ class DistractionTracker(private val context: Context) {
                 else -> null
             } ?: continue
             val pkg = event.packageName ?: continue
-            if (pkg !in defaultDistractors) continue
+            if (pkg !in monitoredPackages) continue
             val label = runCatching {
                 pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
             }.getOrDefault(pkg)
@@ -82,7 +85,7 @@ class DistractionTracker(private val context: Context) {
         return UsageEventReducer.summarize(
             localDate = today.toString(),
             events = rawList,
-            distractedPackages = defaultDistractors,
+            distractedPackages = monitoredPackages,
             windowStartMs = startMs,
             windowEndMs = endMs,
         )

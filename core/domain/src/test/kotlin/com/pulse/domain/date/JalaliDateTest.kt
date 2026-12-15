@@ -30,4 +30,18 @@ class JalaliDateTest {
         assertEquals(10, jalali.month)
         assertEquals(11, jalali.day)
     }
+
+    @Test
+    fun `round trips every date in 1404 to 1406 cleanly`() {
+        for (jy in 1404..1406) {
+            for (jm in 1..12) {
+                val len = JalaliCalendar.monthLength(jy, jm)
+                for (jd in 1..len) {
+                    val g = JalaliCalendar.toLocalDate(jy, jm, jd)
+                    val back = JalaliCalendar.fromLocalDate(g)
+                    assertEquals(JalaliDate(jy, jm, jd), back)
+                }
+            }
+        }
+    }
 }

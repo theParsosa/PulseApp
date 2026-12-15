@@ -1,31 +1,50 @@
 package com.pulse.feature.plan
 
 import androidx.lifecycle.viewModelScope
+import com.pulse.core.edition.ContentLocalizer
+import com.pulse.core.edition.PassThroughContentLocalizer
 import com.pulse.core.mvi.BaseViewModel
+import com.pulse.data.calendar.DeviceCalendarRepository
+import com.pulse.data.preferences.PulsePreferences
+import com.pulse.data.preferences.PulseSettings
 import com.pulse.data.sync.PulseRepository
 import com.pulse.domain.date.JalaliCalendar
 import com.pulse.domain.engine.BurnupPoint
-import com.pulse.domain.engine.DailyPlanEngine
-import com.pulse.domain.engine.DailyViewSummary
-import com.pulse.domain.engine.resolveEffectiveTaskDate
+import com.pulse.domain.engine.PlanTimeframe
+import com.pulse.domain.engine.ResolvedStudyOccurrence
+import com.pulse.domain.engine.UniversalPlanEngine
 import com.pulse.domain.model.AppError
 import com.pulse.domain.model.DayOverride
-import com.pulse.domain.model.PlanDay
-import com.pulse.domain.model.PlanManifest
-import com.pulse.domain.model.StudyTask
-import com.pulse.domain.model.TaskProgress
+import com.pulse.domain.model.ExternalCalendarEvent
+import com.pulse.domain.model.GoalEvent
+import com.pulse.domain.model.ItemCompletion
+import com.pulse.domain.model.StudyItem
+import com.pulse.domain.model.StudyItemStatus
+import com.pulse.domain.model.StudyPlan
+import com.pulse.domain.model.Subject
 import com.pulse.domain.text.bidiIsolate
-import com.pulse.domain.text.toPersianTaskTitle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 internal const val CAP_STEP_MINUTES = 15
 internal const val CAP_MAX_MINUTES = 600
+private const val DEFAULT_CAP_MINUTES = 240
 
-/** G11: per-day load after overrides (moves + custom cap). */
+enum class PlanViewMode {
+    LIST,
+    CALENDAR,
+    KANBAN,
+    REVIEW,
+}
+
 data class DayLoad(
     val plannedMinutes: Int,
     val completedMinutes: Int,
@@ -38,99 +57,291 @@ data class DayLoad(
 }
 
 data class PlanUiState(
-    val days: List<PlanDay> = emptyList(),
     val selectedDate: LocalDate = LocalDate.now(),
     val today: LocalDate = LocalDate.now(),
-    val daySummary: DailyViewSummary? = null,
+    val timeframe: PlanTimeframe = PlanTimeframe.WEEK,
+    val viewMode: PlanViewMode = PlanViewMode.LIST,
+    val selectedSubjectId: String? = null,
+    val subjects: List<Subject> = emptyList(),
+    val goals: List<GoalEvent> = emptyList(),
+    val timeframeItems: List<ResolvedStudyOccurrence> = emptyList(),
+    val selectedDateItems: List<ResolvedStudyOccurrence> = emptyList(),
+    val inboxItems: List<ResolvedStudyOccurrence> = emptyList(),
     val dayLoads: Map<String, DayLoad> = emptyMap(),
+    val examByDate: Map<String, String> = emptyMap(),
+    val selectedDateEvents: List<ExternalCalendarEvent> = emptyList(),
+    val calendarEventDates: Set<String> = emptySet(),
     val burnup: List<BurnupPoint> = emptyList(),
+    val activePlan: StudyPlan? = null,
     val isLoading: Boolean = true,
 )
 
 sealed interface PlanIntent {
     data class SelectDate(val date: LocalDate) : PlanIntent
+    data class SetTimeframe(val timeframe: PlanTimeframe) : PlanIntent
+    data class SetViewMode(val viewMode: PlanViewMode) : PlanIntent
+    data class SelectSubjectFilter(val subjectId: String?) : PlanIntent
     data class UpdateDayCap(val localDate: String, val capMinutes: Int) : PlanIntent
-    data class MoveTask(val sourceDate: String, val task: StudyTask, val targetDate: String) : PlanIntent
-    data class UndoMove(val sourceDate: String, val taskId: Int) : PlanIntent
+    data class ToggleItem(val itemId: String, val occurrenceKey: String, val completed: Boolean) : PlanIntent
+    data class AdvanceKanbanStatus(val itemId: String) : PlanIntent
+    data class MoveItem(val itemId: String, val targetDate: String?) : PlanIntent
+    data class UndoMove(val itemId: String, val previousDate: String?) : PlanIntent
+    data class SaveItem(val item: StudyItem) : PlanIntent
+    data class DeleteItem(val itemId: String) : PlanIntent
+    data class SaveSubject(val subject: Subject) : PlanIntent
+    data class SaveGoal(val goal: GoalEvent) : PlanIntent
+    data class DeleteGoal(val goalId: String) : PlanIntent
 }
 
 sealed interface PlanEffect {
     data class ShowMessage(val text: String) : PlanEffect
     data class ShowError(val error: AppError) : PlanEffect
-    data class ShowUndo(val text: String, val sourceDate: String, val taskId: Int) : PlanEffect
+    data class ShowUndo(val text: String, val itemId: String, val previousDate: String?) : PlanEffect
 }
 
 class PlanViewModel(
     private val repository: PulseRepository,
+    private val localizer: ContentLocalizer = PassThroughContentLocalizer,
+    private val calendarRepository: DeviceCalendarRepository? = null,
+    private val prefs: PulsePreferences? = null,
 ) : BaseViewModel<PlanUiState, PlanIntent, PlanEffect>(PlanUiState()) {
 
     private val selectedDate = MutableStateFlow(LocalDate.now())
+    private val timeframe = MutableStateFlow(PlanTimeframe.WEEK)
+    private val viewMode = MutableStateFlow(PlanViewMode.LIST)
+    private val subjectFilter = MutableStateFlow<String?>(null)
 
     init {
-        combine(
+        val dataFlow = combine(
+            repository.subjects,
+            repository.studyItems,
+            repository.completionsMap,
+            repository.goalEvents,
+            repository.activePlan,
+        ) { subjects, items, completions, goals, plan ->
+            DataBundle(subjects, items, completions, goals, plan)
+        }
+        val settingsFlow = prefs?.settings ?: flowOf(PulseSettings())
+        val calChangesFlow = calendarRepository?.observeCalendarChanges()?.onStart { emit(Unit) } ?: flowOf(Unit)
+        val uiControlFlow = combine(
             selectedDate,
-            repository.planManifest,
-            repository.taskProgressMap,
+            timeframe,
+            viewMode,
+            subjectFilter,
             repository.dayOverridesMap,
-        ) { date, manifest, progress, overrides ->
-            if (manifest == null) {
-                PlanUiState(selectedDate = date, isLoading = true)
-            } else {
-                PlanUiState(
-                    days = manifest.days,
-                    selectedDate = date,
-                    today = LocalDate.now(),
-                    daySummary = DailyPlanEngine.computeDayView(date, manifest, progress, overrides, false),
-                    dayLoads = computeDayLoads(manifest, progress, overrides),
-                    burnup = DailyPlanEngine.computeBurnup(manifest, progress, overrides),
-                    isLoading = false,
+        ) { date, tf, mode, subId, overrides ->
+            ControlBundle(date, tf, mode, subId, overrides)
+        }
+
+        combine(dataFlow, uiControlFlow, settingsFlow, calChangesFlow) { data, ctrl, settings, _ ->
+            buildPlanState(data, ctrl, settings)
+        }.onEach { next -> updateState { next } }.launchIn(viewModelScope)
+    }
+
+    private suspend fun buildPlanState(
+        data: DataBundle,
+        ctrl: ControlBundle,
+        settings: PulseSettings,
+    ): PlanUiState {
+        val localizedSubjects = data.subjects
+            .filter { !it.isArchived }
+            .map { it.copy(name = localizer.localizeSubject(it.name)) }
+        val subjectMap = localizedSubjects.associateBy { it.id }
+        val localizedItems = data.items
+            .filter { it.deletedAt == null && !it.isArchived }
+            .map { it.copy(title = localizer.localizeTaskTitle(it.title)) }
+
+        val today = LocalDate.now()
+        val filterId = ctrl.subjectId
+        val filteredItems = if (filterId == null) {
+            localizedItems
+        } else {
+            localizedItems.filter { it.subjectId == filterId }
+        }
+
+        val timeframeItems = UniversalPlanEngine.computeTimeframeItems(
+            scope = ctrl.timeframe,
+            anchorDate = ctrl.date,
+            items = filteredItems,
+            completions = data.completions,
+            subjects = subjectMap,
+        )
+
+        val selectedDaySnapshot = UniversalPlanEngine.computeDaySnapshot(
+            date = ctrl.date,
+            items = filteredItems,
+            completions = data.completions,
+            subjects = subjectMap,
+            dayOverride = ctrl.overrides[ctrl.date.toString()],
+            defaultDailyCapMinutes = DEFAULT_CAP_MINUTES,
+        )
+
+        val inboxItems = filteredItems
+            .filter { it.scheduledDate == null && !it.isRecurring }
+            .map { item ->
+                val comp = data.completions[item.id to "inbox"]?.takeIf { it.deletedAt == null }
+                ResolvedStudyOccurrence(
+                    item = item,
+                    subject = item.subjectId?.let { subjectMap[it] },
+                    occurrenceDate = "",
+                    occurrenceKey = "inbox",
+                    done = comp?.done == true || item.status == StudyItemStatus.DONE,
+                    actualMinutes = comp?.actualMinutes ?: 0,
                 )
             }
-        }.onEach { next -> updateState { next } }.launchIn(viewModelScope)
+
+        val startRange = data.plan?.let { runCatching { LocalDate.parse(it.startDate) }.getOrNull() }
+            ?: today.minusDays(14)
+        val endRange = data.plan?.let { runCatching { LocalDate.parse(it.endDate) }.getOrNull() }
+            ?: today.plusDays(45)
+
+        val dayLoads = buildMap {
+            var cursor = startRange
+            var guard = 0
+            while (!cursor.isAfter(endRange) && guard < 120) {
+                val iso = cursor.toString()
+                val snap = UniversalPlanEngine.computeDaySnapshot(
+                    date = cursor,
+                    items = localizedItems,
+                    completions = data.completions,
+                    subjects = subjectMap,
+                    dayOverride = ctrl.overrides[iso],
+                    defaultDailyCapMinutes = DEFAULT_CAP_MINUTES,
+                )
+                put(
+                    iso,
+                    DayLoad(
+                        plannedMinutes = snap.plannedMinutes,
+                        completedMinutes = snap.completedMinutes,
+                        capMinutes = snap.dailyCapMinutes,
+                    ),
+                )
+                cursor = cursor.plusDays(1)
+                guard++
+            }
+        }
+
+        val examByDate = data.goals.associate { it.targetDate to it.title }
+        val burnup = UniversalPlanEngine.computeUniversalBurnup(
+            today = today,
+            activePlan = data.plan,
+            items = localizedItems,
+            completions = data.completions,
+        )
+
+        val allCalEvents = if (calendarRepository != null && settings.calendarSyncEnabled && settings.selectedCalendarIds.isNotEmpty()) {
+            calendarRepository.getEventsInRange(startRange, endRange, settings.selectedCalendarIds)
+        } else {
+            emptyList()
+        }
+        val zone = ZoneId.systemDefault()
+        val selectedEvents = allCalEvents.filter { ev ->
+            val evStart = Instant.ofEpochMilli(ev.startEpochMillis).atZone(zone).toLocalDate()
+            val evEnd = Instant.ofEpochMilli((ev.endEpochMillis - 1L).coerceAtLeast(ev.startEpochMillis)).atZone(zone).toLocalDate()
+            !ctrl.date.isBefore(evStart) && !ctrl.date.isAfter(evEnd)
+        }
+        val calEventDates = allCalEvents.map { ev ->
+            Instant.ofEpochMilli(ev.startEpochMillis).atZone(zone).toLocalDate().toString()
+        }.toSet()
+
+        return PlanUiState(
+            selectedDate = ctrl.date,
+            today = today,
+            timeframe = ctrl.timeframe,
+            viewMode = ctrl.viewMode,
+            selectedSubjectId = filterId,
+            subjects = localizedSubjects,
+            goals = data.goals,
+            timeframeItems = timeframeItems,
+            selectedDateItems = selectedDaySnapshot.scheduledItems,
+            inboxItems = inboxItems,
+            dayLoads = dayLoads,
+            examByDate = examByDate,
+            selectedDateEvents = selectedEvents,
+            calendarEventDates = calEventDates,
+            burnup = burnup,
+            activePlan = data.plan,
+            isLoading = false,
+        )
     }
 
     override fun onIntent(intent: PlanIntent) {
         when (intent) {
             is PlanIntent.SelectDate -> selectedDate.value = intent.date
-            // G12: the stepper shows the value live; no toast per tap.
+            is PlanIntent.SetTimeframe -> timeframe.value = intent.timeframe
+            is PlanIntent.SetViewMode -> viewMode.value = intent.viewMode
+            is PlanIntent.SelectSubjectFilter -> subjectFilter.value = intent.subjectId
             is PlanIntent.UpdateDayCap -> launchGuarded {
                 repository.updateDayCap(intent.localDate, intent.capMinutes.coerceIn(0, CAP_MAX_MINUTES))
             }
-            is PlanIntent.MoveTask -> launchGuarded {
-                if (intent.sourceDate == intent.targetDate) return@launchGuarded
-                repository.moveTaskToDate(intent.sourceDate, intent.task.id, intent.targetDate)
-                val target = JalaliCalendar.formatShort(LocalDate.parse(intent.targetDate))
+            is PlanIntent.ToggleItem -> launchGuarded {
+                repository.toggleItemCompletion(intent.itemId, intent.occurrenceKey, intent.completed)
+            }
+            is PlanIntent.AdvanceKanbanStatus -> launchGuarded {
+                val item = repository.studyItems.first().firstOrNull { it.id == intent.itemId } ?: return@launchGuarded
+                val nextStatus = when (item.status) {
+                    StudyItemStatus.TODO -> StudyItemStatus.IN_PROGRESS
+                    StudyItemStatus.IN_PROGRESS -> StudyItemStatus.DONE
+                    StudyItemStatus.DONE -> StudyItemStatus.TODO
+                }
+                repository.updateItemStatus(item.id, nextStatus)
+                if (!item.isRecurring) {
+                    val key = item.scheduledDate ?: "inbox"
+                    repository.toggleItemCompletion(item.id, key, nextStatus == StudyItemStatus.DONE)
+                }
+            }
+            is PlanIntent.MoveItem -> launchGuarded {
+                val item = repository.studyItems.first().firstOrNull { it.id == intent.itemId } ?: return@launchGuarded
+                val prevDate = item.scheduledDate
+                if (prevDate == intent.targetDate) return@launchGuarded
+                repository.moveItemToDate(intent.itemId, intent.targetDate)
+                val targetLabel = intent.targetDate?.let {
+                    JalaliCalendar.formatShort(LocalDate.parse(it))
+                } ?: "صندوق ورودی"
                 emitEffect(
                     PlanEffect.ShowUndo(
-                        text = "«${intent.task.title.toPersianTaskTitle().bidiIsolate()}» به $target منتقل شد",
-                        sourceDate = intent.sourceDate,
-                        taskId = intent.task.id,
-                    )
+                        text = "«${item.title.bidiIsolate()}» به $targetLabel منتقل شد",
+                        itemId = intent.itemId,
+                        previousDate = prevDate,
+                    ),
                 )
             }
             is PlanIntent.UndoMove -> launchGuarded {
-                repository.undoMoveTask(intent.sourceDate, intent.taskId)
+                repository.moveItemToDate(intent.itemId, intent.previousDate)
+            }
+            is PlanIntent.SaveItem -> launchGuarded {
+                repository.upsertStudyItem(intent.item)
+                emitEffect(PlanEffect.ShowMessage("ذخیره شد"))
+            }
+            is PlanIntent.DeleteItem -> launchGuarded {
+                repository.deleteStudyItem(intent.itemId)
+                emitEffect(PlanEffect.ShowMessage("حذف شد"))
+            }
+            is PlanIntent.SaveSubject -> launchGuarded {
+                repository.upsertSubject(intent.subject)
+            }
+            is PlanIntent.SaveGoal -> launchGuarded {
+                repository.upsertGoalEvent(intent.goal)
+            }
+            is PlanIntent.DeleteGoal -> launchGuarded {
+                repository.deleteGoalEvent(intent.goalId)
             }
         }
     }
 
-    private fun computeDayLoads(
-        manifest: PlanManifest,
-        progress: Map<Int, TaskProgress>,
-        overrides: Map<String, DayOverride>,
-    ): Map<String, DayLoad> {
-        val dayByNumber = manifest.days.associateBy { it.dayNumber }
-        val tasksByDate = manifest.tasks.groupBy { task ->
-            dayByNumber[task.dayNumber]?.localDate?.let { resolveEffectiveTaskDate(task.id, it, overrides) }
-        }
-        return manifest.days.associate { day ->
-            val tasks = tasksByDate[day.localDate].orEmpty()
-            val cap = overrides[day.localDate]?.takeIf { it.deletedAt == null }?.customCapMinutes ?: day.capMinutes
-            day.localDate to DayLoad(
-                plannedMinutes = tasks.sumOf { it.minutes },
-                completedMinutes = tasks.filter { progress[it.id]?.completed == true }.sumOf { it.minutes },
-                capMinutes = cap,
-            )
-        }
-    }
+    private data class DataBundle(
+        val subjects: List<Subject>,
+        val items: List<StudyItem>,
+        val completions: Map<Pair<String, String>, ItemCompletion>,
+        val goals: List<GoalEvent>,
+        val plan: StudyPlan?,
+    )
+
+    private data class ControlBundle(
+        val date: LocalDate,
+        val timeframe: PlanTimeframe,
+        val viewMode: PlanViewMode,
+        val subjectId: String?,
+        val overrides: Map<String, DayOverride>,
+    )
 }

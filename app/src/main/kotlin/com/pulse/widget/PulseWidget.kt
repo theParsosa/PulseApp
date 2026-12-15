@@ -1,13 +1,12 @@
 package com.pulse.widget
 
-import androidx.glance.LocalContext
-import com.pulse.R
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.LocalContext
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
@@ -29,8 +28,9 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.pulse.MainActivity
+import com.pulse.R
 import com.pulse.data.sync.PulseRepository
-import com.pulse.domain.engine.DailyPlanEngine
+import com.pulse.domain.engine.UniversalPlanEngine
 import com.pulse.domain.text.toPersianDigits
 import kotlinx.coroutines.flow.first
 import org.koin.core.component.KoinComponent
@@ -42,19 +42,34 @@ class PulseSmallWidget : GlanceAppWidget(), KoinComponent {
     private val repository: PulseRepository by inject()
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val manifest = repository.planManifest.first()
-        val progress = repository.taskProgressMap.first()
+        val items = repository.studyItems.first()
+        val completions = repository.completionsMap.first()
+        val subjects = repository.subjects.first().associateBy { it.id }
         val overrides = repository.dayOverridesMap.first()
+        val goals = repository.goalEvents.first()
         val today = LocalDate.now()
-        val summary = manifest?.let { DailyPlanEngine.computeDayView(today, it, progress, overrides, false) }
-        val preDays = ChronoUnit.DAYS.between(today, LocalDate.of(2027, 2, 4)).coerceAtLeast(0)
+        val summary = UniversalPlanEngine.computeDaySnapshot(
+            date = today,
+            items = items,
+            completions = completions,
+            subjects = subjects,
+            dayOverride = overrides[today.toString()],
+        )
+        val nextGoal = goals
+            .filter { it.isPrimaryCountdown }
+            .mapNotNull { g ->
+                val d = runCatching { ChronoUnit.DAYS.between(today, LocalDate.parse(g.targetDate)) }.getOrNull()
+                if (d != null && d >= 0) d.toInt() to g.title else null
+            }
+            .minByOrNull { it.first }
 
         provideContent {
             GlanceTheme {
                 SmallWidgetContent(
-                    completedMin = summary?.completedMinutes ?: 0,
-                    totalMin = summary?.totalMinutes ?: 0,
-                    daysToExam = preDays.toInt(),
+                    completedMin = summary.completedMinutes,
+                    totalMin = summary.plannedMinutes,
+                    nextGoalDays = nextGoal?.first,
+                    nextGoalTitle = nextGoal?.second,
                 )
             }
         }
@@ -62,7 +77,12 @@ class PulseSmallWidget : GlanceAppWidget(), KoinComponent {
 }
 
 @Composable
-private fun SmallWidgetContent(completedMin: Int, totalMin: Int, daysToExam: Int) {
+private fun SmallWidgetContent(
+    completedMin: Int,
+    totalMin: Int,
+    nextGoalDays: Int?,
+    nextGoalTitle: String?,
+) {
     val context = LocalContext.current
     Column(
         modifier = GlanceModifier
@@ -80,11 +100,13 @@ private fun SmallWidgetContent(completedMin: Int, totalMin: Int, daysToExam: Int
             text = context.getString(R.string.widget_minutes_progress, completedMin.toPersianDigits(), totalMin.toPersianDigits()),
             style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer),
         )
-        Spacer(GlanceModifier.height(4.dp))
-        Text(
-            text = context.getString(R.string.widget_days_to_exam, daysToExam.toPersianDigits()),
-            style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer),
-        )
+        if (nextGoalDays != null && !nextGoalTitle.isNullOrBlank()) {
+            Spacer(GlanceModifier.height(4.dp))
+            Text(
+                text = context.getString(R.string.widget_days_to_exam, nextGoalDays.toPersianDigits(), nextGoalTitle),
+                style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer),
+            )
+        }
     }
 }
 
@@ -92,13 +114,18 @@ class PulseMediumWidget : GlanceAppWidget(), KoinComponent {
     private val repository: PulseRepository by inject()
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val manifest = repository.planManifest.first()
-        val progress = repository.taskProgressMap.first()
+        val items = repository.studyItems.first()
+        val completions = repository.completionsMap.first()
+        val subjects = repository.subjects.first().associateBy { it.id }
         val overrides = repository.dayOverridesMap.first()
         val today = LocalDate.now()
-        val tasks = manifest?.let {
-            DailyPlanEngine.computeDayView(today, it, progress, overrides, false).allTasksForDay.take(3)
-        }.orEmpty()
+        val occurrences = UniversalPlanEngine.computeDaySnapshot(
+            date = today,
+            items = items,
+            completions = completions,
+            subjects = subjects,
+            dayOverride = overrides[today.toString()],
+        ).scheduledItems.take(3)
 
         provideContent {
             GlanceTheme {
@@ -113,14 +140,21 @@ class PulseMediumWidget : GlanceAppWidget(), KoinComponent {
                         style = TextStyle(fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onSurface),
                     )
                     Spacer(GlanceModifier.height(6.dp))
-                    tasks.forEach { task ->
-                        val done = progress[task.id]?.completed == true
+                    occurrences.forEach { occ ->
                         CheckBox(
-                            checked = done,
+                            checked = occ.done,
                             onCheckedChange = actionRunCallback<ToggleTaskWidgetAction>(
-                                actionParametersOf(TaskIdKey to task.id, DoneStateKey to !done)
+                                actionParametersOf(
+                                    ItemIdKey to occ.item.id,
+                                    OccurrenceKeyParam to occ.occurrenceKey,
+                                    DoneStateKey to !occ.done,
+                                ),
                             ),
-                            text = context.getString(R.string.widget_task_item, task.title, task.minutes.toPersianDigits()),
+                            text = context.getString(
+                                R.string.widget_task_item,
+                                occ.item.title,
+                                occ.item.estimatedMinutes.toPersianDigits(),
+                            ),
                         )
                     }
                 }
@@ -129,16 +163,18 @@ class PulseMediumWidget : GlanceAppWidget(), KoinComponent {
     }
 }
 
-private val TaskIdKey = ActionParameters.Key<Int>("task_id")
+private val ItemIdKey = ActionParameters.Key<String>("item_id")
+private val OccurrenceKeyParam = ActionParameters.Key<String>("occurrence_key")
 private val DoneStateKey = ActionParameters.Key<Boolean>("done_state")
 
 class ToggleTaskWidgetAction : ActionCallback, KoinComponent {
     private val repository: PulseRepository by inject()
 
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val taskId = parameters[TaskIdKey] ?: return
+        val itemId = parameters[ItemIdKey] ?: return
+        val occKey = parameters[OccurrenceKeyParam] ?: LocalDate.now().toString()
         val done = parameters[DoneStateKey] ?: return
-        repository.toggleTaskDone(taskId, done)
+        repository.toggleItemCompletion(itemId, occKey, done)
     }
 }
 

@@ -1,6 +1,5 @@
 package com.pulse.data.sync
 
-import kotlinx.coroutines.flow.MutableStateFlow
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -8,146 +7,216 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import com.pulse.data.database.PlanDao
+import com.pulse.core.edition.CloudSyncProvider
+import com.pulse.core.edition.ExternalScoreSummary
+import com.pulse.core.edition.ExternalScoreTracker
+import com.pulse.core.edition.PlanSeeder
+import com.pulse.data.database.PulseDatabaseHolder
 import com.pulse.data.database.SyncOutboxEntity
-import com.pulse.data.database.UserDao
-import com.pulse.data.database.replacePlanAtomically
+import com.pulse.data.database.replacePlanManifestAtomically
 import com.pulse.data.database.toDomain
 import com.pulse.data.database.toEntity
-import com.pulse.data.network.MedofastStatusResponse
-import com.pulse.data.network.PulseApiClient
-import com.pulse.data.network.StatePutResult
 import com.pulse.data.preferences.PulsePreferences
 import com.pulse.domain.engine.Sm2Scheduler
-import com.pulse.domain.engine.StateMergeEngine
-import com.pulse.domain.engine.SyncSnapshot
-import com.pulse.domain.model.AppError
 import com.pulse.domain.model.DayOverride
 import com.pulse.domain.model.ErrorCard
+import com.pulse.domain.model.GoalEvent
+import com.pulse.domain.model.ItemCompletion
 import com.pulse.domain.model.MockResult
 import com.pulse.domain.model.PlanManifest
 import com.pulse.domain.model.ReviewRating
+import com.pulse.domain.model.StudyItem
+import com.pulse.domain.model.StudyItemStatus
+import com.pulse.domain.model.StudyPlan
 import com.pulse.domain.model.StudySession
-import com.pulse.domain.model.TaskProgress
+import com.pulse.domain.model.Subject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class PulseRepository(
     private val context: Context,
-    private val planDao: PlanDao,
-    private val userDao: UserDao,
+    private val dbHolder: PulseDatabaseHolder,
     private val prefs: PulsePreferences,
-    private val api: PulseApiClient,
+    private val planSeeder: PlanSeeder,
+    private val cloudSync: CloudSyncProvider,
+    private val externalScoreTracker: ExternalScoreTracker,
     private val onWidgetRefresh: suspend (Context) -> Unit = {},
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    val planManifest: Flow<PlanManifest?> = combine(
-        planDao.observeMeta(),
-        planDao.observePhases(),
-        planDao.observeDays(),
-        planDao.observeTasks(),
-        planDao.observeExams(),
-    ) { meta, phases, days, tasks, exams ->
-        if (meta == null) null
-        else PlanManifest(
-            version = meta.version,
-            checksum = meta.checksum,
-            phases = phases.map { it.toDomain() },
-            days = days.map { it.toDomain() },
-            tasks = tasks.map { it.toDomain() },
-            exams = exams.map { it.toDomain() },
-        )
+    val subjects: Flow<List<Subject>> = dbHolder.activeDbFlow.flatMapLatest { db ->
+        db.universalDao().observeSubjects().map { list -> list.map { it.toDomain() } }
     }
 
-    val taskProgressMap: Flow<Map<Int, TaskProgress>> =
-        userDao.observeTaskProgress().map { list -> list.associate { it.taskId to it.toDomain() } }
+    val studyItems: Flow<List<StudyItem>> = dbHolder.activeDbFlow.flatMapLatest { db ->
+        db.universalDao().observeStudyItems().map { list -> list.map { it.toDomain() } }
+    }
 
-    val dayOverridesMap: Flow<Map<String, DayOverride>> =
-        userDao.observeActiveDayOverrides().map { list -> list.associate { it.localDate to it.toDomain() } }
+    val completionsMap: Flow<Map<Pair<String, String>, ItemCompletion>> = dbHolder.activeDbFlow.flatMapLatest { db ->
+        db.universalDao().observeCompletions().map { list ->
+            list.associate { (it.itemId to it.occurrenceDate) to it.toDomain() }
+        }
+    }
 
-    val activeErrorCards: Flow<List<ErrorCard>> =
-        userDao.observeActiveErrorCards().map { list -> list.map { it.toDomain() } }
+    val goalEvents: Flow<List<GoalEvent>> = dbHolder.activeDbFlow.flatMapLatest { db ->
+        db.universalDao().observeGoalEvents().map { list -> list.map { it.toDomain() } }
+    }
 
-    val activeSessions: Flow<List<StudySession>> =
-        userDao.observeActiveStudySessions().map { list -> list.map { it.toDomain() } }
+    val activePlan: Flow<StudyPlan?> = dbHolder.activeDbFlow.flatMapLatest { db ->
+        db.universalDao().observeActivePlan().map { it?.toDomain() }
+    }
 
-    val activeMocks: Flow<List<MockResult>> =
-        userDao.observeActiveMockResults().map { list -> list.map { it.toDomain() } }
+    val dayOverridesMap: Flow<Map<String, DayOverride>> = dbHolder.activeDbFlow.flatMapLatest { db ->
+        db.userDao().observeActiveDayOverrides().map { list -> list.associate { it.localDate to it.toDomain() } }
+    }
 
-    suspend fun ensureSeededFromAssets() {
-        val raw = context.assets.open("initial_plan.json").bufferedReader().use { it.readText() }
-        val manifest = json.decodeFromString<PlanManifest>(raw)
-        val existing = planDao.getMeta()
-        if (existing != null && existing.version >= manifest.version) return
-        planDao.replacePlanAtomically(manifest)
+    val activeErrorCards: Flow<List<ErrorCard>> = dbHolder.activeDbFlow.flatMapLatest { db ->
+        db.userDao().observeActiveErrorCards().map { list -> list.map { it.toDomain() } }
+    }
+
+    val activeSessions: Flow<List<StudySession>> = dbHolder.activeDbFlow.flatMapLatest { db ->
+        db.userDao().observeActiveStudySessions().map { list -> list.map { it.toDomain() } }
+    }
+
+    val activeMocks: Flow<List<MockResult>> = dbHolder.activeDbFlow.flatMapLatest { db ->
+        db.userDao().observeActiveMockResults().map { list -> list.map { it.toDomain() } }
+    }
+
+    suspend fun ensureSeededFromEdition() {
+        planSeeder.ensureSeededIfNeeded(dbHolder.realDb.universalDao())
         onWidgetRefresh(context)
     }
 
     suspend fun importPlanJson(rawJson: String): PlanManifest {
         val manifest = json.decodeFromString<PlanManifest>(rawJson)
-        val existing = planDao.getMeta()
+        val dao = dbHolder.currentDb.universalDao()
+        val existing = dao.getPlanById("personal_plan_main")
         if (existing?.checksum != manifest.checksum) {
-            planDao.replacePlanAtomically(manifest)
+            dao.replacePlanManifestAtomically(manifest)
             onWidgetRefresh(context)
         }
         return manifest
     }
 
-    suspend fun toggleTaskDone(taskId: Int, completed: Boolean, addedMinutes: Int = 0) {
+    suspend fun upsertSubject(subject: Subject) {
         val now = System.currentTimeMillis()
-        val prev = userDao.getTaskProgress(taskId)
-        val next = TaskProgress(
-            taskId = taskId,
-            completed = completed,
+        val final = subject.copy(
+            createdAt = if (subject.createdAt == 0L) now else subject.createdAt,
+            updatedAt = now,
+        )
+        dbHolder.currentDb.universalDao().upsertSubject(final.toEntity())
+        enqueueSync(now)
+    }
+
+    suspend fun deleteSubject(subjectId: String) {
+        val now = System.currentTimeMillis()
+        dbHolder.currentDb.universalDao().softDeleteSubject(subjectId, now)
+        enqueueSync(now)
+    }
+
+    suspend fun upsertStudyItem(item: StudyItem) {
+        val now = System.currentTimeMillis()
+        val final = item.copy(
+            createdAt = if (item.createdAt == 0L) now else item.createdAt,
+            updatedAt = now,
+        )
+        dbHolder.currentDb.universalDao().upsertStudyItem(final.toEntity())
+        enqueueSync(now)
+    }
+
+    suspend fun deleteStudyItem(itemId: String) {
+        val now = System.currentTimeMillis()
+        dbHolder.currentDb.universalDao().softDeleteStudyItem(itemId, now)
+        enqueueSync(now)
+    }
+
+    suspend fun updateItemStatus(itemId: String, status: StudyItemStatus) {
+        val now = System.currentTimeMillis()
+        val dao = dbHolder.currentDb.universalDao()
+        val existing = dao.getStudyItemById(itemId)?.toDomain() ?: return
+        dao.upsertStudyItem(existing.copy(status = status, updatedAt = now).toEntity())
+        if (!existing.isRecurring) {
+            toggleItemCompletion(itemId, ItemCompletion.ONCE, completed = status == StudyItemStatus.DONE)
+        } else {
+            enqueueSync(now)
+        }
+    }
+
+    suspend fun toggleItemCompletion(
+        itemId: String,
+        occurrenceKey: String,
+        completed: Boolean,
+        addedMinutes: Int = 0,
+    ) {
+        val now = System.currentTimeMillis()
+        val dao = dbHolder.currentDb.universalDao()
+        val prev = dao.getCompletion(itemId, occurrenceKey)?.toDomain()
+        val next = ItemCompletion(
+            itemId = itemId,
+            occurrenceDate = occurrenceKey,
+            done = completed,
+            actualMinutes = ((prev?.actualMinutes ?: 0) + addedMinutes).takeIf { it > 0 },
             completedAt = if (completed) now else null,
-            actualMinutes = (prev?.actualMinutes ?: 0) + addedMinutes,
-            updatedAt = now,
-        )
-        userDao.upsertTaskProgress(next.toEntity())
-        enqueueSync(now)
-    }
-
-    suspend fun moveTaskToDate(sourceDate: String, taskId: Int, targetDate: String) {
-        val now = System.currentTimeMillis()
-        val existing = userDao.getAllDayOverrides().firstOrNull { it.localDate == sourceDate }?.toDomain()
-        val updatedMoved = (existing?.movedTasks ?: emptyMap()) + (taskId to targetDate)
-        val next = DayOverride(
-            localDate = sourceDate,
-            customCapMinutes = existing?.customCapMinutes,
-            movedTasks = updatedMoved,
             updatedAt = now,
             deletedAt = null,
         )
-        userDao.upsertDayOverride(next.toEntity())
+        dao.upsertCompletion(next.toEntity())
+        if (occurrenceKey == ItemCompletion.ONCE) {
+            dao.getStudyItemById(itemId)?.let { entity ->
+                val nextStatus = if (completed) StudyItemStatus.DONE else StudyItemStatus.TODO
+                dao.upsertStudyItem(entity.copy(status = nextStatus.name, updatedAt = now))
+            }
+        }
         enqueueSync(now)
     }
 
-    /** Reverts one [moveTaskToDate] (undo). No-op if [taskId] isn't moved away from [sourceDate]. */
-    suspend fun undoMoveTask(sourceDate: String, taskId: Int) {
+    suspend fun moveItemToDate(itemId: String, targetDate: String?) {
         val now = System.currentTimeMillis()
-        val existing = userDao.getAllDayOverrides().firstOrNull { it.localDate == sourceDate }?.toDomain() ?: return
-        if (taskId !in existing.movedTasks) return
-        val next = DayOverride(
-            localDate = sourceDate,
-            customCapMinutes = existing.customCapMinutes,
-            movedTasks = existing.movedTasks - taskId,
+        val dao = dbHolder.currentDb.universalDao()
+        val existing = dao.getStudyItemById(itemId)?.toDomain() ?: return
+        val next = existing.copy(
+            originalDate = existing.originalDate ?: existing.scheduledDate,
+            scheduledDate = targetDate,
             updatedAt = now,
-            deletedAt = null,
         )
-        userDao.upsertDayOverride(next.toEntity())
+        dao.upsertStudyItem(next.toEntity())
+        enqueueSync(now)
+    }
+
+    suspend fun upsertGoalEvent(goal: GoalEvent) {
+        val now = System.currentTimeMillis()
+        val dao = dbHolder.currentDb.universalDao()
+        if (goal.isPrimaryCountdown) {
+            val all = dao.getAllGoalEvents().filter { it.deletedAt == null && it.id != goal.id && it.isPrimaryCountdown }
+            if (all.isNotEmpty()) {
+                dao.upsertGoalEvents(all.map { it.copy(isPrimaryCountdown = false, updatedAt = now) })
+            }
+        }
+        val final = goal.copy(
+            createdAt = if (goal.createdAt == 0L) now else goal.createdAt,
+            updatedAt = now,
+        )
+        dao.upsertGoalEvent(final.toEntity())
+        enqueueSync(now)
+    }
+
+    suspend fun deleteGoalEvent(goalId: String) {
+        val now = System.currentTimeMillis()
+        dbHolder.currentDb.universalDao().softDeleteGoalEvent(goalId, now)
         enqueueSync(now)
     }
 
     suspend fun updateDayCap(localDate: String, newCapMinutes: Int) {
         val now = System.currentTimeMillis()
+        val userDao = dbHolder.currentDb.userDao()
         val existing = userDao.getAllDayOverrides().firstOrNull { it.localDate == localDate }?.toDomain()
         val next = DayOverride(
             localDate = localDate,
@@ -162,15 +231,23 @@ class PulseRepository(
 
     suspend fun logStudySession(session: StudySession) {
         val now = System.currentTimeMillis()
-        userDao.upsertStudySession(session.copy(updatedAt = now).toEntity())
-        session.taskId?.let { tid ->
-            val prev = userDao.getTaskProgress(tid)
-            userDao.upsertTaskProgress(
-                TaskProgress(
-                    taskId = tid,
-                    completed = prev?.completed ?: false,
-                    completedAt = prev?.completedAt,
+        val db = dbHolder.currentDb
+        val finalItemId = session.itemId ?: session.taskId?.let { "plan_$it" }
+        db.userDao().upsertStudySession(session.copy(itemId = finalItemId, updatedAt = now).toEntity())
+        if (finalItemId != null) {
+            val occKey = if (db.universalDao().getStudyItemById(finalItemId)?.recurrenceJson != null) {
+                session.localDate
+            } else {
+                ItemCompletion.ONCE
+            }
+            val prev = db.universalDao().getCompletion(finalItemId, occKey)?.toDomain()
+            db.universalDao().upsertCompletion(
+                ItemCompletion(
+                    itemId = finalItemId,
+                    occurrenceDate = occKey,
+                    done = prev?.done ?: false,
                     actualMinutes = (prev?.actualMinutes ?: 0) + session.durationMinutes,
+                    completedAt = prev?.completedAt,
                     updatedAt = now,
                 ).toEntity()
             )
@@ -180,67 +257,66 @@ class PulseRepository(
 
     suspend fun saveErrorCard(card: ErrorCard) {
         val now = System.currentTimeMillis()
-        userDao.upsertErrorCard(card.copy(updatedAt = now).toEntity())
+        dbHolder.currentDb.userDao().upsertErrorCard(card.copy(updatedAt = now).toEntity())
         enqueueSync(now)
     }
 
     suspend fun reviewErrorCard(card: ErrorCard, rating: ReviewRating, today: LocalDate = LocalDate.now()) {
         val updated = Sm2Scheduler.review(card, rating, today, System.currentTimeMillis())
-        userDao.upsertErrorCard(updated.toEntity())
+        dbHolder.currentDb.userDao().upsertErrorCard(updated.toEntity())
         enqueueSync(updated.updatedAt)
     }
 
     suspend fun deleteErrorCard(card: ErrorCard) {
         val now = System.currentTimeMillis()
-        userDao.upsertErrorCard(card.copy(updatedAt = now, deletedAt = now).toEntity())
+        dbHolder.currentDb.userDao().upsertErrorCard(card.copy(updatedAt = now, deletedAt = now).toEntity())
         enqueueSync(now)
     }
 
-    /** Undo for [deleteErrorCard] — delete is a soft delete, so clearing deletedAt restores it. */
     suspend fun restoreErrorCard(card: ErrorCard) {
         saveErrorCard(card.copy(deletedAt = null))
     }
 
     suspend fun saveMockResult(mock: MockResult) {
         val now = System.currentTimeMillis()
-        userDao.upsertMockResult(mock.copy(updatedAt = now).toEntity())
+        dbHolder.currentDb.userDao().upsertMockResult(mock.copy(updatedAt = now).toEntity())
         enqueueSync(now)
     }
 
-    suspend fun login(baseUrl: String, password: String): Boolean {
-        val normalized = baseUrl.trim().trimEnd('/').let {
-            if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
-        }
-        val cookie = api.login(normalized, password) ?: return false
-        prefs.updateSession(normalized, cookie)
-        return true
+    suspend fun setDemoMode(enabled: Boolean) {
+        dbHolder.setDemoMode(enabled)
+        onWidgetRefresh(context)
     }
 
-    suspend fun fetchMedofast(): MedofastStatusResponse? {
-        val s = prefs.settings.first()
-        if (s.sessionCookie.isBlank()) return null
-        return api.getMedofastStatus(s.workerBaseUrl, s.sessionCookie)
+    suspend fun login(baseUrl: String, password: String): Boolean {
+        val res = cloudSync.login(baseUrl, password)
+        return res.isSuccess
+    }
+
+    suspend fun fetchExternalScore(): ExternalScoreSummary? {
+        if (!externalScoreTracker.isEnabled) return null
+        return externalScoreTracker.fetchLatestSummary().getOrNull()
     }
 
     private val syncPhase = MutableStateFlow<SyncPhase>(SyncPhase.Idle)
-    private val activeSyncs = java.util.concurrent.atomic.AtomicInteger(0)
+    private val activeSyncs = AtomicInteger(0)
 
-    /** G6: live sync state for the UI (phase + last successful sync + login). */
     val syncStatus: Flow<SyncStatus> = combine(syncPhase, prefs.settings) { phase, st ->
         SyncStatus(
             phase = phase,
             lastSyncAt = normalizeEpochMs(st.lastSyncAt),
-            isLoggedIn = st.sessionCookie.isNotBlank(),
+            isLoggedIn = cloudSync.isSupported && st.sessionCookie.isNotBlank(),
         )
     }
 
-    /** Single entry point for manual + WorkManager syncs; publishes [syncStatus]. */
     suspend fun syncNow() {
+        if (!cloudSync.isSupported || prefs.settings.first().isDemoMode) return
         activeSyncs.incrementAndGet()
         syncPhase.value = SyncPhase.Syncing
         var failure: Throwable? = null
         try {
-            syncNowInternal()
+            cloudSync.syncNow().getOrThrow()
+            onWidgetRefresh(context)
         } catch (t: Throwable) {
             failure = t
             throw t
@@ -256,72 +332,10 @@ class PulseRepository(
         }
     }
 
-    private suspend fun syncNowInternal() {
-        val s = prefs.settings.first()
-        if (s.sessionCookie.isBlank()) return
-
-        // 1. Check remote plan update
-        val remotePlan = api.getPlan(s.workerBaseUrl, s.sessionCookie)
-        if (remotePlan != null && remotePlan.checksum != planDao.getMeta()?.checksum) {
-            planDao.replacePlanAtomically(remotePlan)
-        }
-
-        // 2. Pull remote state and merge with local
-        val localSnapshot = readLocalSnapshot()
-        val remoteGet = api.getState(s.workerBaseUrl, s.sessionCookie)
-            ?: throw IllegalStateException(AppError.SessionExpired.userMessageFa)
-
-        var merged = StateMergeEngine.merge(localSnapshot, remoteGet.snapshot)
-        var rawState: JsonObject = remoteGet.rawState
-        var baseRev = remoteGet.rev
-
-        // 3. Push with retry on 409 Conflict
-        when (val putRes = api.putState(s.workerBaseUrl, s.sessionCookie, baseRev, rawState, merged)) {
-            is StatePutResult.Success -> {
-                persistSnapshot(merged)
-                prefs.updateSyncMeta(putRes.rev, putRes.updatedAt)
-                userDao.clearOutbox()
-                onWidgetRefresh(context)
-            }
-            is StatePutResult.Conflict -> {
-                merged = StateMergeEngine.merge(merged, putRes.snapshot)
-                rawState = putRes.rawState
-                baseRev = putRes.serverRev
-                val retry = api.putState(s.workerBaseUrl, s.sessionCookie, baseRev, rawState, merged)
-                if (retry is StatePutResult.Success) {
-                    persistSnapshot(merged)
-                    prefs.updateSyncMeta(retry.rev, retry.updatedAt)
-                    userDao.clearOutbox()
-                    onWidgetRefresh(context)
-                }
-            }
-            StatePutResult.Unauthorized -> {
-                throw IllegalStateException(AppError.SessionExpired.userMessageFa)
-            }
-        }
-    }
-
-    private suspend fun readLocalSnapshot(): SyncSnapshot = SyncSnapshot(
-        taskProgress = userDao.getAllTaskProgress().associate { it.taskId to it.toDomain() },
-        dayOverrides = userDao.getAllDayOverrides().associate { it.localDate to it.toDomain() },
-        studySessions = userDao.getAllStudySessions().associate { it.id to it.toDomain() },
-        errorCards = userDao.getAllErrorCards().associate { it.id to it.toDomain() },
-        mockResults = userDao.getAllMockResults().associate { it.id to it.toDomain() },
-    )
-
-    private suspend fun persistSnapshot(snapshot: SyncSnapshot) {
-        userDao.replaceSyncedState(
-            progress = snapshot.taskProgress.values.map { it.toEntity() },
-            overrides = snapshot.dayOverrides.values.map { it.toEntity() },
-            sessions = snapshot.studySessions.values.map { it.toEntity() },
-            errors = snapshot.errorCards.values.map { it.toEntity() },
-            mocks = snapshot.mockResults.values.map { it.toEntity() },
-        )
-    }
-
     private suspend fun enqueueSync(now: Long) {
-        userDao.markOutbox(SyncOutboxEntity(enqueuedAt = now))
         onWidgetRefresh(context)
+        if (!cloudSync.isSupported || prefs.settings.first().isDemoMode) return
+        dbHolder.realDb.userDao().markOutbox(SyncOutboxEntity(enqueuedAt = now))
         val req = OneTimeWorkRequestBuilder<SyncWorker>()
             .setInitialDelay(3, TimeUnit.SECONDS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())

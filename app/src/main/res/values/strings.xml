@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pulse</string>
-    <string name="shortcut_snap_error">ثبت سریع اشتباه</string>
-    <string name="notif_review_title">مرور جعبه خطاها</string>
-    <string name="notif_review_body">امروز %1$s کارت SM-2 منتظر مرور است.</string>
+    <string name="app_name_public">پالس</string>
+    <string name="app_name_personal">پالس (شخصی)</string>
+    <string name="shortcut_snap_error">ثبت سریع کارت مرور</string>
+    <string name="notif_review_title">جعبه مرور پالس</string>
+    <string name="notif_review_body">امروز %1$s مورد منتظر مرور است.</string>
     <string name="channel_reminders">یادآورهای مطالعه پالس</string>
     <string name="channel_focus_timer">تایمر تمرکز پالس</string>
     <string name="focus_default_title">مطالعه تمرکزی</string>
@@ -18,11 +20,12 @@
     <string name="tile_default_title">مطالعه پومودورو</string>
     <string name="widget_today_title">پالس امروز</string>
     <string name="widget_minutes_progress">%1$s / %2$s دقیقه</string>
-    <string name="widget_days_to_exam">%1$s روز تا پره</string>
-    <string name="widget_first_tasks">تسک‌های اول امروز</string>
+    <string name="widget_days_to_exam">%1$s روز تا %2$s</string>
+    <string name="widget_first_tasks">وظایف اول امروز</string>
     <string name="widget_task_item">%1$s (%2$sم)</string>
     <string name="tab_today">امروز</string>
-    <string name="tab_plan">برنامه</string>
-    <string name="tab_errors">خطاها</string>
+    <string name="tab_calendar">تقویم</string>
+    <string name="tab_plan">برنامه‌ریز</string>
+    <string name="tab_errors">جعبه مرور</string>
     <string name="tab_analytics">آمار</string>
 </resources>

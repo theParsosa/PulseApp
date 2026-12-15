@@ -5,22 +5,21 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [
-        PlanMetaEntity::class,
-        PlanPhaseEntity::class,
-        PlanDayEntity::class,
-        PlanTaskEntity::class,
-        PlanExamEntity::class,
-        TaskProgressEntity::class,
+        SubjectEntity::class,
+        StudyPlanEntity::class,
+        StudyItemEntity::class,
+        ItemCompletionEntity::class,
+        GoalEventEntity::class,
         DayOverrideEntity::class,
         StudySessionEntity::class,
         ErrorCardEntity::class,
         MockResultEntity::class,
         SyncOutboxEntity::class,
     ],
-    version = 1,
-    exportSchema = false,
+    version = 3,
+    exportSchema = true,
 )
 abstract class PulseDatabase : RoomDatabase() {
-    abstract fun planDao(): PlanDao
+    abstract fun universalDao(): UniversalDao
     abstract fun userDao(): UserDao
 }

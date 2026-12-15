@@ -33,6 +33,10 @@ fun RollingCounter(
         },
         label = "rollingCounter",
     ) { value ->
-        Text(text = value, style = style, color = color)
+        Text(
+            text = value,
+            style = style.copy(fontFeatureSettings = "tnum"),
+            color = color,
+        )
     }
 }

@@ -3,6 +3,7 @@ package com.pulse.data.database
 import android.content.Context
 import androidx.room.Room
 import com.pulse.domain.model.ErrorCard
+import com.pulse.domain.model.ItemCompletion
 import com.pulse.domain.model.PlanDay
 import com.pulse.domain.model.PlanManifest
 import com.pulse.domain.model.PlanPhase
@@ -37,7 +38,7 @@ class PlanMigrationTest {
     }
 
     @Test
-    fun `atomic plan replacement preserves user task progress and error cards`() = runTest {
+    fun `atomic plan replacement preserves user item completions and error cards`() = runTest {
         val v1 = PlanManifest(
             version = 1,
             checksum = "v1",
@@ -45,12 +46,19 @@ class PlanMigrationTest {
             days = listOf(PlanDay(12, "2026-12-08", 100, "p1")),
             tasks = listOf(StudyTask(22, 12, "Neurology", "Imaging & Coma", 47, StudyTier.FLOOR)),
         )
-        db.planDao().replacePlanAtomically(v1, 1000L)
-        db.userDao().upsertTaskProgress(
-            TaskProgressEntity(taskId = 22, completed = true, completedAt = 2000L, actualMinutes = 47, updatedAt = 2000L)
+        db.universalDao().replacePlanManifestAtomically(v1, now = 1000L)
+        db.universalDao().upsertCompletion(
+            ItemCompletionEntity(
+                itemId = "plan_22",
+                occurrenceDate = ItemCompletion.ONCE,
+                done = true,
+                actualMinutes = 47,
+                completedAt = 2000L,
+                updatedAt = 2000L,
+            ),
         )
         db.userDao().upsertErrorCard(
-            ErrorCard("err-1", "Neurology", "Stroke", "4.5h", dueDate = "2026-12-09", updatedAt = 2000L).toEntity()
+            ErrorCard("err-1", "Neurology", "Stroke", "4.5h", dueDate = "2026-12-09", updatedAt = 2000L).toEntity(),
         )
 
         val v2 = PlanManifest(
@@ -63,15 +71,14 @@ class PlanMigrationTest {
                 StudyTask(614, 13, "Neurology", "New Task", 25, StudyTier.TARGET),
             ),
         )
-        db.planDao().replacePlanAtomically(v2, 3000L)
+        db.universalDao().replacePlanManifestAtomically(v2, now = 3000L)
 
-        val progress = db.userDao().getTaskProgress(22)
+        val completions = db.universalDao().observeCompletions().first()
         val errors = db.userDao().observeActiveErrorCards().first()
-        val tasks = db.planDao().observeTasks().first()
+        val items = db.universalDao().observeStudyItems().first()
 
-        assertTrue(progress?.completed == true)
+        assertTrue(completions.any { it.itemId == "plan_22" && it.done })
         assertEquals(1, errors.size)
-        assertEquals(listOf(22, 614), tasks.map { it.id })
-        assertEquals("v2", db.planDao().getMeta()?.checksum)
+        assertEquals(listOf("plan_22", "plan_614"), items.map { it.id }.sorted())
     }
 }

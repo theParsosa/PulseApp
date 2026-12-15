@@ -9,21 +9,6 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UserDao {
-    @Query("SELECT * FROM task_progress")
-    fun observeTaskProgress(): Flow<List<TaskProgressEntity>>
-
-    @Query("SELECT * FROM task_progress")
-    suspend fun getAllTaskProgress(): List<TaskProgressEntity>
-
-    @Query("SELECT * FROM task_progress WHERE taskId = :taskId")
-    suspend fun getTaskProgress(taskId: Int): TaskProgressEntity?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertTaskProgress(item: TaskProgressEntity)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAllTaskProgress(items: List<TaskProgressEntity>)
-
     @Query("SELECT * FROM day_overrides WHERE deletedAt IS NULL")
     fun observeActiveDayOverrides(): Flow<List<DayOverrideEntity>>
 
@@ -84,15 +69,32 @@ interface UserDao {
     @Query("DELETE FROM sync_outbox WHERE key = 'pending_state'")
     suspend fun clearOutbox()
 
+    @Query("DELETE FROM day_overrides")
+    suspend fun clearDayOverrides()
+
+    @Query("DELETE FROM study_sessions")
+    suspend fun clearStudySessions()
+
+    @Query("DELETE FROM error_cards")
+    suspend fun clearErrorCards()
+
+    @Query("DELETE FROM mock_results")
+    suspend fun clearMockResults()
+
     @Transaction
     suspend fun replaceSyncedState(
-        progress: List<TaskProgressEntity>,
         overrides: List<DayOverrideEntity>,
         sessions: List<StudySessionEntity>,
         errors: List<ErrorCardEntity>,
         mocks: List<MockResultEntity>,
+        clearExisting: Boolean = false,
     ) {
-        upsertAllTaskProgress(progress)
+        if (clearExisting) {
+            clearDayOverrides()
+            clearStudySessions()
+            clearErrorCards()
+            clearMockResults()
+        }
         upsertAllDayOverrides(overrides)
         upsertAllStudySessions(sessions)
         upsertAllErrorCards(errors)

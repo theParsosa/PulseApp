@@ -123,7 +123,7 @@ internal fun ErrorCaptureSheet(
         ) {
             Text("ثبت خطا", style = MaterialTheme.typography.titleLarge)
 
-            Text("درس", style = MaterialTheme.typography.labelLarge)
+            Text("گروه", style = MaterialTheme.typography.labelLarge)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -138,7 +138,7 @@ internal fun ErrorCaptureSheet(
                 FilterChip(
                     selected = customMode,
                     onClick = { customMode = true; subject = "" },
-                    label = { Text("درس دیگر") },
+                    label = { Text("گروه دیگر") },
                     leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(FilterChipDefaults.IconSize)) },
                 )
             }
@@ -146,7 +146,7 @@ internal fun ErrorCaptureSheet(
                 OutlinedTextField(
                     value = subject,
                     onValueChange = { subject = it },
-                    label = { Text("نام درس") },
+                    label = { Text("نام گروه") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

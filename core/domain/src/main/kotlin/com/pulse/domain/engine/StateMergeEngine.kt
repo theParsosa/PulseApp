@@ -2,10 +2,30 @@ package com.pulse.domain.engine
 
 import com.pulse.domain.model.DayOverride
 import com.pulse.domain.model.ErrorCard
+import com.pulse.domain.model.GoalEvent
+import com.pulse.domain.model.ItemCompletion
 import com.pulse.domain.model.MockResult
+import com.pulse.domain.model.StudyItem
+import com.pulse.domain.model.StudyPlan
 import com.pulse.domain.model.StudySession
+import com.pulse.domain.model.Subject
 import com.pulse.domain.model.TaskProgress
 import kotlinx.serialization.Serializable
+
+@Serializable
+data class UniversalBackupSnapshot(
+    val schemaVersion: Int = 2,
+    val exportedAt: Long = 0L,
+    val subjects: Map<String, Subject> = emptyMap(),
+    val studyPlans: Map<String, StudyPlan> = emptyMap(),
+    val studyItems: Map<String, StudyItem> = emptyMap(),
+    val itemCompletions: Map<String, ItemCompletion> = emptyMap(), // key = "${itemId}|${occurrenceDate}"
+    val goalEvents: Map<String, GoalEvent> = emptyMap(),
+    val dayOverrides: Map<String, DayOverride> = emptyMap(),
+    val studySessions: Map<String, StudySession> = emptyMap(),
+    val errorCards: Map<String, ErrorCard> = emptyMap(),
+    val mockResults: Map<String, MockResult> = emptyMap(),
+)
 
 @Serializable
 data class SyncSnapshot(
@@ -19,6 +39,23 @@ data class SyncSnapshot(
 object StateMergeEngine {
     fun merge(local: SyncSnapshot, remote: SyncSnapshot): SyncSnapshot = SyncSnapshot(
         taskProgress = mergeMaps(local.taskProgress, remote.taskProgress) { it.updatedAt },
+        dayOverrides = mergeMaps(local.dayOverrides, remote.dayOverrides) { it.updatedAt },
+        studySessions = mergeMaps(local.studySessions, remote.studySessions) { it.updatedAt },
+        errorCards = mergeMaps(local.errorCards, remote.errorCards) { it.updatedAt },
+        mockResults = mergeMaps(local.mockResults, remote.mockResults) { it.updatedAt },
+    )
+
+    fun mergeUniversal(
+        local: UniversalBackupSnapshot,
+        remote: UniversalBackupSnapshot,
+    ): UniversalBackupSnapshot = UniversalBackupSnapshot(
+        schemaVersion = maxOf(local.schemaVersion, remote.schemaVersion),
+        exportedAt = maxOf(local.exportedAt, remote.exportedAt),
+        subjects = mergeMaps(local.subjects, remote.subjects) { it.updatedAt },
+        studyPlans = mergeMaps(local.studyPlans, remote.studyPlans) { it.updatedAt },
+        studyItems = mergeMaps(local.studyItems, remote.studyItems) { it.updatedAt },
+        itemCompletions = mergeMaps(local.itemCompletions, remote.itemCompletions) { it.updatedAt },
+        goalEvents = mergeMaps(local.goalEvents, remote.goalEvents) { it.updatedAt },
         dayOverrides = mergeMaps(local.dayOverrides, remote.dayOverrides) { it.updatedAt },
         studySessions = mergeMaps(local.studySessions, remote.studySessions) { it.updatedAt },
         errorCards = mergeMaps(local.errorCards, remote.errorCards) { it.updatedAt },

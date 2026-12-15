@@ -2,6 +2,7 @@ package com.pulse
 
 import android.app.Application
 import com.pulse.di.appModule
+import com.pulse.di.editionModule
 import com.pulse.system.ReminderWorker
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.workmanager.koin.workManagerFactory
@@ -15,7 +16,7 @@ class PulseApplication : Application() {
             startKoin {
                 androidContext(this@PulseApplication)
                 workManagerFactory()
-                modules(appModule)
+                modules(appModule, editionModule)
             }
         }
         ReminderWorker.schedule(this)

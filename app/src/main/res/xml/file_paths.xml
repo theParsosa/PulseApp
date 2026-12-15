@@ -2,4 +2,5 @@
 <paths>
     <!-- G16: temporary camera captures; copied to filesDir/error_attachments on save. -->
     <cache-path name="captures" path="captures/" />
+    <cache-path name="story_cards" path="story_cards/" />
 </paths>

@@ -12,11 +12,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
@@ -46,6 +48,7 @@ fun MorphBlob(
     active: Boolean,
     containerColor: Color,
     modifier: Modifier = Modifier,
+    brush: Brush? = null,
     rotationDegrees: Float = 90f,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -60,12 +63,13 @@ fun MorphBlob(
         animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
         label = "morphRotation",
     )
+    val fillBrush = remember(brush, containerColor) { brush ?: SolidColor(containerColor) }
 
     Box(
         modifier = modifier
             .graphicsLayer { rotationZ = rotation }
             .clip(MorphShape(morph, progress))
-            .background(containerColor),
+            .background(fillBrush),
         contentAlignment = Alignment.Center,
     ) {
         Box(modifier = Modifier.graphicsLayer { rotationZ = -rotation }, content = content)
