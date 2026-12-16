@@ -828,7 +828,7 @@ fun PulseDurationPickerDialog(
                                 PulseHaptics.tap(view)
                                 minutes = preset
                             },
-                            label = { Text(preset.toPersianDurationCompact(), maxLines = 1) },
+                            label = { Text(if (preset >= 60 && preset % 60 == 0) preset.toPersianDuration() else preset.toPersianDurationCompact(), maxLines = 1) },
                         )
                     }
                 }
