@@ -1,5 +1,10 @@
 package com.pulse.feature.errors
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.foundation.BorderStroke
 import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -206,8 +211,8 @@ fun ErrorsRoute(
                 key = { _, item -> "revitem-${item.id}" },
             ) { idx, item ->
                 Surface(
-                    shape = segmentedItemShape(idx, state.reviewItems.size, outer = 20.dp, inner = 6.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = segmentedItemShape(idx, state.reviewItems.size),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -226,9 +231,8 @@ fun ErrorsRoute(
                             )
                             IconButton(
                                 onClick = { viewModel.onIntent(ErrorsIntent.ToggleItemReviewMode(item, false)) },
-                                modifier = Modifier.size(28.dp),
                             ) {
-                                Icon(Icons.Rounded.Close, contentDescription = "حذف از جعبه مرور", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Close, contentDescription = "حذف از جعبه مرور", modifier = Modifier.size(20.dp))
                             }
                         }
                         Row(
@@ -298,10 +302,9 @@ fun ErrorsRoute(
 
         if (visibleCards.isEmpty()) {
             item(key = "empty") {
-                Card(
+                OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = PulseShapes.Card,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 ) {
                     Column(
                         modifier = Modifier
@@ -315,6 +318,7 @@ fun ErrorsRoute(
                             "با «کارت جدید» یا «افزودن وظیفه» موارد مروری خود را اضافه کن.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -456,9 +460,8 @@ private fun FlipErrorCard(
             }
             .springClick { flipped = !flipped },
         shape = shape,
-        colors = CardDefaults.cardColors(
-            containerColor = if (flipped) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = if (flipped) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         val isBack = rotation > 90f
         Column(
@@ -471,7 +474,14 @@ private fun FlipErrorCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(card.subject.toPersianSubject().bidiIsolate(), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    card.subject.toPersianSubject().bidiIsolate(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 Row {
                     IconButton(onClick = { flipped = !flipped }) {
                         Icon(Icons.Rounded.Flip, contentDescription = "برگرداندن کارت")
@@ -510,10 +520,10 @@ private fun FlipErrorCard(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onReview(ReviewRating.AGAIN) }) { Text("دوباره") }
-                    FilledTonalButton(onClick = { onReview(ReviewRating.HARD) }) { Text("سخت") }
-                    Button(onClick = { onReview(ReviewRating.GOOD) }) { Text("بلدم") }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onReview(ReviewRating.AGAIN) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("دوباره", maxLines = 1) }
+                    FilledTonalButton(onClick = { onReview(ReviewRating.HARD) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("سخت", maxLines = 1) }
+                    Button(onClick = { onReview(ReviewRating.GOOD) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("بلدم", maxLines = 1) }
                 }
             }
         }
