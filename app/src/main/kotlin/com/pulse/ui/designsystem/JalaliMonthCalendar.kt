@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -444,9 +445,32 @@ private fun CalendarDayCell(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(vertical = 4.dp, horizontal = 3.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = 3.dp, horizontal = 4.dp),
         ) {
+            if (showTriCalendarDigits && hijriDay != null) {
+                // Corner placement mirrors the header strip: Gregorian at start (under «میلادی»), Hijri at end (under «قمری»).
+                val subStyle = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp),
+                )
+                Text(
+                    text = gregorianDay.toString(),
+                    style = subStyle,
+                    color = contentColor.copy(alpha = 0.6f),
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.TopStart),
+                )
+                Text(
+                    text = hijriDay.toPersianDigits(),
+                    style = subStyle,
+                    color = contentColor.copy(alpha = 0.6f),
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
+            }
             Column(
+                modifier = Modifier.padding(top = if (showTriCalendarDigits) 8.dp else 0.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -457,27 +481,6 @@ private fun CalendarDayCell(
                     ),
                     color = contentColor,
                 )
-
-                if (showTriCalendarDigits && hijriDay != null) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
-                    ) {
-                        Text(
-                            text = gregorianDay.toString(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = androidx.compose.ui.unit.TextUnit(8.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-                            ),
-                            color = contentColor.copy(alpha = 0.55f),
-                        )
-                        Text(
-                            text = hijriDay.toPersianDigits(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = androidx.compose.ui.unit.TextUnit(8.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-                            ),
-                            color = contentColor.copy(alpha = 0.55f),
-                        )
-                    }
-                }
 
                 // Status indicator dots row
                 Row(
