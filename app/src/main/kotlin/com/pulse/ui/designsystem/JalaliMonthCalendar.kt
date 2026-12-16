@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -456,7 +457,7 @@ private fun CalendarDayCell(
                 )
                 Text(
                     text = gregorianDay.toString(),
-                    style = subStyle,
+                    style = subStyle.copy(fontFamily = FontFamily.SansSerif),
                     color = contentColor.copy(alpha = 0.6f),
                     maxLines = 1,
                     modifier = Modifier.align(Alignment.TopStart),

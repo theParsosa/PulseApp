@@ -100,6 +100,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pulse.BuildConfig
+import com.pulse.domain.date.OccasionCategory
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.system.DistractionTracker
@@ -587,6 +588,32 @@ fun SettingsScreen(
                         iconContentColor = cs.onPrimaryContainer,
                         onClick = { backupImporter.launch(arrayOf("application/json")) },
                     )
+                    SegmentedBlock {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "مناسبت‌های تقویم",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                OccasionCategory.entries.forEach { cat ->
+                                    val active = cat.name in state.settings.enabledOccasionCategories
+                                    androidx.compose.material3.FilterChip(
+                                        selected = active,
+                                        onClick = { viewModel.onIntent(SettingsIntent.ToggleOccasionCategory(cat)) },
+                                        label = { Text(cat.labelFa) },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

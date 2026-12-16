@@ -381,26 +381,42 @@ fun TaskEditorSheet(
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (expandedPanel) {
                             QuickExpandPanel.PRIORITY -> {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
                                     listOf(
-                                        Triple(TaskPriority.P1, "P1 فوری", MaterialTheme.colorScheme.error),
-                                        Triple(TaskPriority.P2, "P2 بالا", MaterialTheme.colorScheme.tertiary),
-                                        Triple(TaskPriority.P3, "P3 متوسط", MaterialTheme.colorScheme.primary),
-                                        Triple(TaskPriority.P4, "P4 عادی", MaterialTheme.colorScheme.onSurfaceVariant),
+                                        Triple(TaskPriority.P1, "فوری", MaterialTheme.colorScheme.error),
+                                        Triple(TaskPriority.P2, "بالا", MaterialTheme.colorScheme.tertiary),
+                                        Triple(TaskPriority.P3, "متوسط", MaterialTheme.colorScheme.primary),
+                                        Triple(TaskPriority.P4, "عادی", MaterialTheme.colorScheme.onSurfaceVariant),
                                     ).forEach { (p, label, tint) ->
-                                        FilterChip(
-                                            selected = priority == p,
+                                        val selected = priority == p
+                                        Surface(
                                             onClick = { manualPriority = true; priority = p; expandedPanel = QuickExpandPanel.NONE },
-                                            leadingIcon = {
+                                            shape = PulseShapes.Chip,
+                                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
                                                 Icon(
                                                     Icons.Rounded.Flag,
                                                     contentDescription = null,
-                                                    modifier = Modifier.size(15.dp),
+                                                    modifier = Modifier.size(14.dp),
                                                     tint = tint,
                                                 )
-                                            },
-                                            label = { Text(label) },
-                                        )
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

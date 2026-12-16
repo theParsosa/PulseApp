@@ -93,7 +93,7 @@ fun PulseTimePickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (hour: Int, minute: Int) -> Unit,
     onClear: (() -> Unit)? = null,
-    title: String = "انتخاب ساعت دقیق",
+    title: String = "انتخاب ساعت",
 ) {
     val view = LocalView.current
     val cs = MaterialTheme.colorScheme
@@ -169,36 +169,20 @@ fun PulseTimePickerDialog(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            Icons.Rounded.AccessTime,
-                            contentDescription = null,
-                            tint = cs.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = cs.secondaryContainer.copy(alpha = 0.6f),
-                    ) {
-                        Text(
-                            text = "${hour24.toString().padStart(2, '0').toPersianDigits()}:${minute.toString().padStart(2, '0').toPersianDigits()}",
-                            style = MaterialTheme.typography.labelLarge.tabular,
-                            color = cs.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
+                    Icon(
+                        Icons.Rounded.AccessTime,
+                        contentDescription = null,
+                        tint = cs.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
 
                 // Big interactive HH : MM tiles + AM/PM toggle (LTR digits)
@@ -268,26 +252,36 @@ fun PulseTimePickerDialog(
                         }
                     }
 
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(12.dp))
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(false to "ق.ظ (صبح)", true to "ب.ظ (عصر/شب)").forEach { (pmFlag, label) ->
+                    Column(
+                        modifier = Modifier
+                            .height(66.dp)
+                            .width(56.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listOf(false to "ق.ظ", true to "ب.ظ").forEach { (pmFlag, label) ->
                             val selected = isPm == pmFlag
                             Surface(
                                 onClick = {
                                     PulseHaptics.tap(view)
                                     setFrom12Hour(hour12Display, pmFlag)
                                 },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 color = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
                                 border = if (selected) BorderStroke(1.dp, cs.primary.copy(alpha = 0.5f)) else null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
                             ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
@@ -489,37 +483,6 @@ fun PulseTimePickerDialog(
                     }
                 }
 
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    maxItemsInEachRow = 3,
-                ) {
-                    listOf(
-                        8 to 0,
-                        12 to 0,
-                        16 to 0,
-                        19 to 30,
-                        21 to 0,
-                    ).forEach { (ph, pm) ->
-                        val active = hour24 == ph && minute == pm
-                        FilterChip(
-                            selected = active,
-                            onClick = {
-                                PulseHaptics.tap(view)
-                                hour24 = ph
-                                minute = pm
-                            },
-                            label = {
-                                Text(
-                                    "${ph.toString().padStart(2, '0').toPersianDigits()}:${pm.toString().padStart(2, '0').toPersianDigits()}",
-                                    style = MaterialTheme.typography.labelSmall.tabular,
-                                )
-                            },
-                        )
-                    }
-                }
-
                 // Dialog Actions
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -568,7 +531,7 @@ fun PulseDatePickerDialog(
     today: LocalDate = LocalDate.now(),
     allowClear: Boolean = false,
     clearLabel: String = "بدون تاریخ (صندوق)",
-    title: String = "انتخاب سریع تاریخ",
+    title: String = "انتخاب تاریخ",
     onDismiss: () -> Unit,
     onSelectDate: (LocalDate?) -> Unit,
 ) {
@@ -714,7 +677,7 @@ fun PulseDurationPickerDialog(
 ) {
     val view = LocalView.current
     val cs = MaterialTheme.colorScheme
-    var minutes by remember { mutableIntStateOf(initialMinutes.coerceIn(1, 360)) }
+    var minutes by remember { mutableIntStateOf(initialMinutes.coerceIn(1, 720)) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -767,55 +730,59 @@ fun PulseDurationPickerDialog(
                     }
                 }
 
-                // Minimal centered readout with +/- steppers
+                // Minimal centered readout with +/- steppers cleanly below (prevents multi-hour overflow)
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = cs.primaryContainer.copy(alpha = 0.55f),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            DurationStepChip("-۵") { minutes = (minutes - 5).coerceAtLeast(1) }
-                            DurationStepChip("-۱") { minutes = (minutes - 1).coerceAtLeast(1) }
-                        }
                         Text(
                             text = minutes.toPersianDuration(),
                             style = MaterialTheme.typography.headlineSmall.tabular,
                             fontWeight = FontWeight.Bold,
                             color = cs.onPrimaryContainer,
+                            maxLines = 1,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            DurationStepChip("+۱") { minutes = (minutes + 1).coerceAtMost(360) }
-                            DurationStepChip("+۵") { minutes = (minutes + 5).coerceAtMost(360) }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            DurationStepChip("\u2066-۵\u2069") { minutes = (minutes - 5).coerceAtLeast(1) }
+                            DurationStepChip("\u2066-۱\u2069") { minutes = (minutes - 1).coerceAtLeast(1) }
+                            DurationStepChip("\u2066+۱\u2069") { minutes = (minutes + 1).coerceAtMost(720) }
+                            DurationStepChip("\u2066+۵\u2069") { minutes = (minutes + 5).coerceAtMost(720) }
                         }
                     }
                 }
 
-                // Smooth slider (5..240 minutes in 5m increments)
+                // Smooth slider (5..480 minutes = 8 hours in 5m increments; steppers allow up to 12 hours)
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Slider(
-                        value = minutes.coerceIn(5, 240).toFloat(),
+                        value = minutes.coerceIn(5, 480).toFloat(),
                         onValueChange = { raw ->
-                            val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(5, 240)
+                            val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(5, 480)
                             if (snapped != minutes) {
                                 minutes = snapped
                             }
                         },
-                        valueRange = 5f..240f,
+                        valueRange = 5f..480f,
                     )
-                    // Labels sit at their true positions on the linear 5..240 track
+                    // Labels sit at their true positions on the linear 5..480 track
                     Box(modifier = Modifier.fillMaxWidth()) {
                         listOf(
                             "۵ د" to 5,
-                            "۱ ساعت" to 60,
                             "۲ ساعت" to 120,
                             "۴ ساعت" to 240,
+                            "۸ ساعت" to 480,
                         ).forEach { (label, mark) ->
-                            val bias = (mark - 5) / 235f * 2f - 1f
+                            val bias = (mark - 5) / 475f * 2f - 1f
                             Text(
                                 label,
                                 style = MaterialTheme.typography.labelSmall,

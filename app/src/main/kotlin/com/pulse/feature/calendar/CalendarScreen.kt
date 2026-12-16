@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -142,6 +143,7 @@ fun CalendarScreen(
                     AlmanacColumn(
                         label = "میلادی",
                         value = "\u2066${state.gregorianEn}\u2069",
+                        isLatin = true,
                         modifier = Modifier.weight(1f),
                     )
                     VerticalDivider(color = cs.outlineVariant)
@@ -169,26 +171,7 @@ fun CalendarScreen(
             )
         }
 
-        // Toggleable Occasion Categories
-        item(key = "category-toggles") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OccasionCategory.entries.forEach { cat ->
-                    val active = cat in state.enabledCategories
-                    FilterChip(
-                        selected = active,
-                        onClick = { onIntent(CalendarIntent.ToggleCategory(cat)) },
-                        label = { Text(cat.labelFa) },
-                    )
-                }
-            }
-        }
-
-        // Occasions & On-This-Day Births/Deaths
+        // Occasions & On-This-Day Births/Deaths (category toggles live in Settings)
         item(key = "occ-header") {
             Text(
                 text = "مناسبت‌های این روز",
@@ -219,7 +202,14 @@ fun CalendarScreen(
                 key = { idx, occ -> "occ-$idx-${occ.title}" },
             ) { idx, occ ->
                 val isLast = idx == state.occasions.lastIndex
-                val dotColor = if (occ.isHoliday) cs.error else cs.primary
+                val categoryColor = when {
+                    occ.isHoliday -> cs.error
+                    occ.category == OccasionCategory.IRAN_NATIONAL_ANCIENT -> cs.primary
+                    occ.category == OccasionCategory.RELIGIOUS -> cs.tertiary
+                    occ.category == OccasionCategory.WORLD_FAMOUS -> cs.secondary
+                    else -> cs.onSurfaceVariant
+                }
+                val dotColor = categoryColor
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -260,19 +250,29 @@ fun CalendarScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = if (occ.isHoliday) cs.error else cs.onSurface,
                         )
-                        val sub = buildString {
-                            if (occ.isHoliday) append("تعطیل رسمی · ")
-                            append(occ.category.labelFa)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Surface(
+                                shape = PulseShapes.Chip,
+                                color = categoryColor.copy(alpha = 0.14f),
+                            ) {
+                                Text(
+                                    text = if (occ.isHoliday) "تعطیل رسمی · ${occ.category.labelFa}" else occ.category.labelFa,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = categoryColor,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
                             if (occ.subtitle.isNotBlank()) {
-                                append(" · ")
-                                append(occ.subtitle)
+                                Text(
+                                    text = occ.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant,
+                                )
                             }
                         }
-                        Text(
-                            text = sub,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                        )
                     }
                 }
             }
@@ -371,6 +371,7 @@ fun CalendarScreen(
 private fun AlmanacColumn(
     label: String,
     value: String,
+    isLatin: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -381,7 +382,11 @@ private fun AlmanacColumn(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (isLatin) {
+                MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.SansSerif)
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

@@ -17,6 +17,7 @@ import com.pulse.data.preferences.PulseSettings
 import com.pulse.data.sync.PulseRepository
 import com.pulse.data.update.AppUpdateChecker
 import com.pulse.data.update.AvailableAppUpdate
+import com.pulse.domain.date.OccasionCategory
 import com.pulse.domain.model.AppError
 import com.pulse.domain.model.DeviceCalendarInfo
 import com.pulse.domain.text.toPersianDigits
@@ -60,6 +61,7 @@ sealed interface SettingsIntent {
     data object RefreshCalendars : SettingsIntent
     data class ToggleCalendarSync(val enabled: Boolean) : SettingsIntent
     data class ToggleSelectedCalendarId(val calendarId: Long) : SettingsIntent
+    data class ToggleOccasionCategory(val category: OccasionCategory) : SettingsIntent
     data class SaveAiConfig(val config: AiProviderConfig, val rawKey: String?) : SettingsIntent
     data class TestAiConnection(val config: AiProviderConfig, val rawKey: String?) : SettingsIntent
     data object ClearAiKey : SettingsIntent
@@ -232,6 +234,12 @@ class SettingsViewModel(
                 val current = prefs.settings.first().selectedCalendarIds
                 val next = if (intent.calendarId in current) current - intent.calendarId else current + intent.calendarId
                 prefs.setSelectedCalendarIds(next)
+            }
+            is SettingsIntent.ToggleOccasionCategory -> launchGuarded {
+                val cur = prefs.settings.first().enabledOccasionCategories
+                val id = intent.category.name
+                val next = if (id in cur) cur - id else cur + id
+                prefs.setEnabledOccasionCategories(next)
             }
             is SettingsIntent.SaveAiConfig -> launchGuarded {
                 aiKeyStore?.saveProviderConfig(intent.config)

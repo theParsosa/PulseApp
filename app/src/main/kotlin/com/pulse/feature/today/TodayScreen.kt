@@ -1017,10 +1017,11 @@ private fun TodayHeroCard(
                 }
 
                 Spacer(Modifier.height(12.dp))
+                val calmMotion = LocalCalmMotion.current
                 LinearWavyProgressIndicator(
                     progress = { state.progressFraction },
                     modifier = Modifier.fillMaxWidth(),
-                    waveSpeed = if (state.timer.isRunning) 10.dp else 0.dp,
+                    waveSpeed = if (!calmMotion && (state.timer.isRunning || state.progressFraction > 0f)) 12.dp else 0.dp,
                 )
                 Spacer(Modifier.height(10.dp))
 

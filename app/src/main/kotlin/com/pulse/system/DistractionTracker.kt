@@ -16,13 +16,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class DistractionTracker(private val context: Context) {
-    private val defaultDistractors = setOf(
-        "com.instagram.android",
-        "org.telegram.messenger",
-        "com.google.android.youtube",
-        "com.zhiliaoapp.musically",
-        "com.twitter.android",
+    private val defaultDistractorNames = mapOf(
+        "com.instagram.android" to "Instagram",
+        "org.telegram.messenger" to "Telegram",
+        "com.google.android.youtube" to "YouTube",
+        "com.zhiliaoapp.musically" to "TikTok",
+        "com.twitter.android" to "X (Twitter)",
     )
+    private val defaultDistractors = defaultDistractorNames.keys
 
     fun hasUsageAccess(): Boolean {
         val appOps = context.getSystemService(AppOpsManager::class.java)
@@ -78,7 +79,9 @@ class DistractionTracker(private val context: Context) {
             if (pkg !in monitoredPackages) continue
             val label = runCatching {
                 pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-            }.getOrDefault(pkg)
+            }.getOrNull()?.takeIf { it.isNotBlank() && it != pkg }
+                ?: defaultDistractorNames[pkg]
+                ?: pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
             rawList += RawUsageEvent(pkg, label, mappedType, event.timeStamp)
         }
 
