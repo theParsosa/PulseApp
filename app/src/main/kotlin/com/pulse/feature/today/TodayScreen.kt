@@ -1,5 +1,7 @@
 package com.pulse.feature.today
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.BorderStroke
 import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -100,8 +102,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -454,8 +454,10 @@ fun TodayScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp),
-                        shape = PulseShapes.Card,
-                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                        shape = PulseShapes.Control,
+                        color = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.tertiary,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
                     ) {
                         Row(
                             modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
@@ -521,43 +523,32 @@ fun TodayScreen(
                             "برای این روز وظیفه‌ای برنامه‌ریزی نشده" to
                                 "با دکمه + اولین وظیفه مطالعه را بساز یا از نوار هفته روز دیگری را ببین."
                     }
-                    Card(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 10.dp),
-                        shape = PulseShapes.Card,
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (allDone) {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer
-                            },
-                        ),
+                            .padding(horizontal = 24.dp, vertical = 36.dp)
+                            .semantics(mergeDescendants = true) {},
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp)
-                                .semantics(mergeDescendants = true) {},
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            if (allDone) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(36.dp),
-                                )
-                                Spacer(Modifier.height(8.dp))
-                            }
-                            Text(title, style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                body,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Icon(
+                            imageVector = if (allDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (allDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(40.dp),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }
@@ -604,7 +595,7 @@ fun TodayScreen(
                     Surface(
                         onClick = { onIntent(TodayIntent.ToggleShowCompleted) },
                         shape = PulseShapes.Control,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = Color.Transparent,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 10.dp, bottom = if (state.showCompleted) 4.dp else 10.dp)
@@ -614,7 +605,7 @@ fun TodayScreen(
                             },
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1197,15 +1188,16 @@ private fun UpNextCard(
     onStartFocus: () -> Unit,
     playModifier: Modifier = Modifier,
 ) {
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .springClick(onClick = onStartFocus),
-        shape = PulseShapes.Card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        shape = PulseShapes.Control,
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1215,7 +1207,12 @@ private fun UpNextCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Text(occurrence.item.title.bidiIsolate(), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = occurrence.item.title.bidiIsolate(),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 val subjectTitle = occurrence.subject?.name ?: "عمومی"
                 Text(
                     text = "$subjectTitle · ${occurrence.item.estimatedMinutes.toPersianDuration()}",
@@ -1255,10 +1252,10 @@ private fun TodayInsightBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = PulseShapes.Control,
-        color = cs.surfaceContainerLow,
+        color = Color.Transparent,
     ) {
         FlowRow(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
@@ -1404,7 +1401,6 @@ private fun TaskRowCard(
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
-        tonalElevation = if (completed) 0.dp else 1.dp,
     ) {
         Row(
             modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
