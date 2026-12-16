@@ -463,7 +463,7 @@ fun PulseTimePickerDialog(
                     }
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        text = if (dialMode == ClockDialMode.HOUR) "ساعت را انتخاب کنید" else "دقیقه دقیق (۰ تا ۵۹)",
+                        text = if (dialMode == ClockDialMode.HOUR) "ساعت را انتخاب کن" else "دقیقه دقیق (۰ تا ۵۹)",
                         style = MaterialTheme.typography.labelSmall,
                         color = cs.onSurfaceVariant,
                     )

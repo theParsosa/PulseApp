@@ -120,7 +120,7 @@ class AiAssistantViewModel(
             AiAssistantIntent.GenerateDirect -> launchGuarded {
                 val apiKey = keyStore.readApiKey()
                 if (apiKey.isNullOrBlank()) {
-                    updateState { copy(errorText = "کلید API تنظیم نشده است؛ از تنظیمات وارد کنید یا از حالت کپی/پیست استفاده کنید.") }
+                    updateState { copy(errorText = "کلید API تنظیم نشده؛ از تنظیمات واردش کن یا از حالت کپی/پیست استفاده کن.") }
                     return@launchGuarded
                 }
                 updateState { copy(isBusy = true, errorText = null) }

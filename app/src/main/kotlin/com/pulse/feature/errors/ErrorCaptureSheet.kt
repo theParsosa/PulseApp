@@ -201,7 +201,7 @@ internal fun ErrorCaptureSheet(
             }
             if (cameraUnavailable) {
                 Text(
-                    "برنامه دوربین در دسترس نیست؛ از گالری استفاده کنید.",
+                    "دوربین در دسترس نیست؛ از گالری انتخاب کن.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )

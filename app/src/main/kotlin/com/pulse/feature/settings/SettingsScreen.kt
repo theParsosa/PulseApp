@@ -434,7 +434,7 @@ fun SettingsScreen(
                                         text = if (state.isLoggedIn) {
                                             "متصل · نسخه داده ${state.settings.lastSyncRev.toPersianDigits()}"
                                         } else {
-                                            "برای پشتیبان‌گیری خودکار وارد شوید"
+                                            "برای پشتیبان‌گیری خودکار وارد شو"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = cs.onSurfaceVariant,
@@ -528,7 +528,7 @@ fun SettingsScreen(
                     )
                     SegmentedSwitchRow(
                         title = "حالت دمو (داده‌های نمونه)",
-                        subtitle = "آزمایش برنامه بدون تغییر داده‌های اصلی شما",
+                        subtitle = "آزمایش برنامه بدون تغییر داده‌های اصلی",
                         checked = state.settings.isDemoMode,
                         onCheckedChange = { viewModel.onIntent(SettingsIntent.SetDemoMode(it)) },
                     )
@@ -799,7 +799,7 @@ private fun AccentPresetPickerRow(
                 val activePreset = PulseAccentPresets.firstOrNull { it.id == selectedId } ?: PulseAccentPresets.first()
                 Text(
                     text = if (dynamicColorActive) {
-                        "رنگ پویا فعال است (برای پالت سفارشی خاموشش کنید)"
+                        "رنگ پویا فعال است (برای پالت سفارشی خاموشش کن)"
                     } else {
                         "پالت فعلی: ${activePreset.labelFa}"
                     },

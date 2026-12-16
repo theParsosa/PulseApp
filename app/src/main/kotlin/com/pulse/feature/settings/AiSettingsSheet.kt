@@ -93,7 +93,7 @@ fun AiSettingsSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "کلید API فقط با رمزنگاری Keystore روی گوشی ذخیره می‌شود و مستقیماً به سرویس انتخابی شما متصل می‌شود.",
+                    text = "کلید API فقط با رمزنگاری Keystore روی گوشی ذخیره می‌شود و مستقیماً به سرویس انتخابی خودت متصل می‌شود.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(12.dp),
@@ -141,7 +141,7 @@ fun AiSettingsSheet(
             OutlinedTextField(
                 value = rawApiKey,
                 onValueChange = { rawApiKey = it },
-                label = { Text(if (hasSavedKey) "کلید API جدید (برای تغییر وارد کنید)" else "کلید API شخصی") },
+                label = { Text(if (hasSavedKey) "کلید API جدید (برای تغییر وارد کن)" else "کلید API شخصی") },
                 singleLine = true,
                 visualTransformation = if (revealKey) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),

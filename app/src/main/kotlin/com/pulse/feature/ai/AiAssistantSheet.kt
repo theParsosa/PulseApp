@@ -321,7 +321,7 @@ fun AiAssistantSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = "پرامپت آماده شد؛ کپی کرده و در ChatGPT/Gemini پیست کنید.",
+                                    text = "پرامپت آماده شد؛ کپی کن و در ChatGPT/Gemini پیست کن.",
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -339,7 +339,7 @@ fun AiAssistantSheet(
                         OutlinedTextField(
                             value = state.pastedResponse,
                             onValueChange = { viewModel.onIntent(AiAssistantIntent.UpdatePastedResponse(it)) },
-                            label = { Text("۲. پاسخ JSON دریافت‌شده را اینجا پیست کنید") },
+                            label = { Text("۲. پاسخ JSON دریافت‌شده را اینجا پیست کن") },
                             minLines = 3,
                             maxLines = 6,
                             modifier = Modifier.fillMaxWidth(),

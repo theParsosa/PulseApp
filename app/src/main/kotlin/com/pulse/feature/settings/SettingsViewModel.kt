@@ -244,7 +244,7 @@ class SettingsViewModel(
                 val client = byokAiClient ?: return@launchGuarded
                 val key = intent.rawKey?.takeIf { it.isNotBlank() } ?: aiKeyStore?.readApiKey()
                 if (key.isNullOrBlank()) {
-                    emitEffect(SettingsEffect.ShowMessage("ابتدا کلید API را وارد کنید"))
+                    emitEffect(SettingsEffect.ShowMessage("اول کلید API را وارد کن"))
                     return@launchGuarded
                 }
                 isTestingAiFlow.value = true
@@ -283,7 +283,7 @@ class SettingsViewModel(
                 val checker = updateChecker ?: return@launchGuarded
                 val upd = updateStateFlow.value.available ?: return@launchGuarded
                 if (!checker.canRequestPackageInstalls()) {
-                    emitEffect(SettingsEffect.ShowMessage("اجازه نصب برنامه از این منبع را فعال کنید و دوباره بزنید"))
+                    emitEffect(SettingsEffect.ShowMessage("اجازه‌ی نصب از این منبع را فعال کن و دوباره امتحان کن"))
                     checker.openInstallPermissionSettings()
                     return@launchGuarded
                 }
@@ -331,13 +331,13 @@ class SettingsViewModel(
                     statusText = if (found != null) {
                         "نسخه جدید ${found.versionTag.bidiIsolate()} در دسترس است"
                     } else if (!silent) {
-                        "شما از آخرین نسخه استفاده می‌کنید"
+                        "آخرین نسخه نصب است"
                     } else {
                         null
                     },
                 )
                 if (!silent && found == null) {
-                    emitEffect(SettingsEffect.ShowMessage("نسخه شما به‌روز است"))
+                    emitEffect(SettingsEffect.ShowMessage("برنامه به‌روز است"))
                 }
             }
             .onFailure { err ->
