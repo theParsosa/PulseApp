@@ -4,6 +4,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.BorderStroke
 import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import kotlinx.coroutines.delay
@@ -433,6 +435,7 @@ fun TodayScreen(
                     )
                 }
             }
+            if (state.hasTasksForDay || state.nextExamCountdown != null || state.examBanner != null || state.timer.isRunning) {
             item(key = "hero") {
                 Box(modifier = Modifier.padding(bottom = 10.dp)) {
                     TodayHeroCard(
@@ -442,6 +445,7 @@ fun TodayScreen(
                         onOpenStoryCard = { showStorySheet = true },
                     )
                 }
+            }
             }
 
             if (state.overdueOccurrences.isNotEmpty()) {
@@ -518,10 +522,10 @@ fun TodayScreen(
                                 "فیلتر «فقط ضروری‌ها» را خاموش کن تا بقیه‌ی وظایف را ببینی."
                         allDone ->
                             "آفرین! همه‌ی وظایف این روز انجام شد" to
-                                "می‌توانی استراحت کنی یا با دکمه + وظیفه جدیدی اضافه کنی."
+                                "می‌توانی استراحت کنی یا وظیفه جدیدی اضافه کنی."
                         else ->
                             "برای این روز وظیفه‌ای برنامه‌ریزی نشده" to
-                                "با دکمه + اولین وظیفه مطالعه را بساز یا از نوار هفته روز دیگری را ببین."
+                                "اولین وظیفه را بساز یا از نوار هفته روز دیگری را ببین."
                     }
                     Column(
                         modifier = Modifier
@@ -530,12 +534,20 @@ fun TodayScreen(
                             .semantics(mergeDescendants = true) {},
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            imageVector = if (allDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                            contentDescription = null,
-                            tint = if (allDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.size(40.dp),
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (allDone) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = if (allDone) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(64.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (allDone) Icons.Rounded.CheckCircle else Icons.Rounded.EventAvailable,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                            }
+                        }
                         Spacer(Modifier.height(12.dp))
                         Text(
                             title,
@@ -549,6 +561,19 @@ fun TodayScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
+                        if (!allDone) {
+                            Spacer(Modifier.height(16.dp))
+                            FilledTonalButton(
+                                onClick = {
+                                    editingItem = null
+                                    showTaskEditor = true
+                                },
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                Text("افزودن وظیفه")
+                            }
+                        }
                     }
                 }
             }
@@ -1010,6 +1035,7 @@ private fun TodayHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        if (state.totalFloorMinutes > 0) {
                         HeroFactChip(
                             onClick = {
                                 PulseHaptics.tap(view)
@@ -1023,6 +1049,7 @@ private fun TodayHeroCard(
                                 style = MaterialTheme.typography.labelLarge.tabular,
                                 maxLines = 1,
                             )
+                        }
                         }
                         if (subjectTotals.isNotEmpty()) {
                             HeroFactChip(
@@ -1046,6 +1073,7 @@ private fun TodayHeroCard(
                         }
                     }
 
+                    if (state.totalFloorMinutes > 0 || state.floorShieldOnly) {
                     Spacer(Modifier.width(8.dp))
                     FilterChip(
                         selected = state.floorShieldOnly,
@@ -1053,6 +1081,7 @@ private fun TodayHeroCard(
                         label = { Text("فقط ضروری‌ها") },
                         leadingIcon = { Icon(Icons.Rounded.Shield, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     )
+                    }
                 }
 
                 // Inline Expandable Bento Summary (ZedSecure PixelHeroCard expand pattern)
@@ -1263,13 +1292,16 @@ private fun TodayInsightBar(
                 val msg = when {
                     state.hasTasksForDay && state.isToday -> "عالی پیش رفتی؛ تمام وظایف امروز تیک خورد."
                     state.hasTasksForDay -> "تمام وظایف این روز انجام شده است."
-                    else -> "صفحه این روز خلوت و آرام است؛ فرصت خوبی برای مرور یا استراحت."
+                    else -> null
                 }
-                Text(
-                    text = if (state.isToday) "$greeting · $msg" else msg,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                )
+                val line = listOfNotNull(greeting.takeIf { state.isToday }, msg).joinToString(" · ")
+                if (line.isNotEmpty()) {
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
             } else {
                 Text(
                     text = if (state.isToday) "$greeting، امروز" else "در این روز",
