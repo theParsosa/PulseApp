@@ -1,5 +1,14 @@
 package com.pulse.feature.calendar
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,15 +27,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -114,66 +118,40 @@ fun CalendarScreen(
             }
         }
 
-        // Artistic Minimal Tri-Calendar Hero Card
+        // Editorial tri-calendar masthead (almanac style, no card chrome)
         item(key = "tri-card") {
-            Card(
-                shape = PulseShapes.Card,
-                colors = CardDefaults.cardColors(containerColor = cs.primaryContainer),
-                modifier = Modifier.fillMaxWidth(),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Text(
+                    text = state.jalaliLong,
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.primary,
+                )
+                HorizontalDivider(color = cs.outlineVariant)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text(
-                        text = state.jalaliLong,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onPrimaryContainer,
+                    AlmanacColumn(
+                        label = "میلادی",
+                        value = state.gregorianEn.bidiIsolate(),
+                        modifier = Modifier.weight(1f),
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = cs.surface.copy(alpha = 0.65f),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text("میلادی", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                                Text(
-                                    text = state.gregorianEn.bidiIsolate(),
-                                    style = MaterialTheme.typography.labelLarge.tabular,
-                                    color = cs.onSurface,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = cs.surface.copy(alpha = 0.65f),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text("قمری", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                                Text(
-                                    text = state.hijriLong,
-                                    style = MaterialTheme.typography.labelLarge.tabular,
-                                    color = cs.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
+                    VerticalDivider(color = cs.outlineVariant)
+                    AlmanacColumn(
+                        label = "قمری",
+                        value = state.hijriLong,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
+                HorizontalDivider(color = cs.outlineVariant)
             }
         }
 
@@ -211,11 +189,20 @@ fun CalendarScreen(
         }
 
         // Occasions & On-This-Day Births/Deaths
+        item(key = "occ-header") {
+            Text(
+                text = "مناسبت‌های این روز",
+                style = MaterialTheme.typography.labelLarge,
+                color = cs.primary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
         if (state.occasions.isEmpty()) {
             item(key = "no-occasions") {
                 Surface(
                     shape = PulseShapes.Control,
-                    color = cs.surfaceContainerLow,
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, cs.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -231,52 +218,61 @@ fun CalendarScreen(
                 items = state.occasions,
                 key = { idx, occ -> "occ-$idx-${occ.title}" },
             ) { idx, occ ->
-                val shape = segmentedItemShape(
-                    index = idx,
-                    count = state.occasions.size,
-                    outer = 20.dp,
-                    inner = 6.dp,
-                )
-                val icon = when (occ.category) {
-                    OccasionCategory.WORLD_FAMOUS -> Icons.Rounded.Public
-                    OccasionCategory.ON_THIS_DAY_BIO -> Icons.Rounded.Cake
-                    else -> Icons.Rounded.AutoAwesome
-                }
-                Surface(
-                    shape = shape,
-                    color = if (occ.isHoliday) cs.errorContainer.copy(alpha = 0.55f) else cs.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
+                val isLast = idx == state.occasions.lastIndex
+                val dotColor = if (occ.isHoliday) cs.error else cs.primary
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    // Timeline rail: dot + connector
+                    Column(
+                        modifier = Modifier
+                            .width(12.dp)
+                            .fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = if (occ.isHoliday) cs.error else cs.primary,
-                            modifier = Modifier.size(20.dp),
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            Modifier
+                                .size(10.dp)
+                                .background(dotColor, CircleShape),
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = occ.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            val sub = buildString {
-                                append(occ.category.labelFa)
-                                if (occ.subtitle.isNotBlank()) {
-                                    append(" · ")
-                                    append(occ.subtitle)
-                                }
-                            }
-                            Text(
-                                text = sub,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cs.onSurfaceVariant,
+                        if (!isLast) {
+                            Box(
+                                Modifier
+                                    .padding(top = 4.dp)
+                                    .width(2.dp)
+                                    .weight(1f)
+                                    .background(cs.outlineVariant),
                             )
                         }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(bottom = if (isLast) 4.dp else 18.dp),
+                    ) {
+                        Text(
+                            text = occ.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (occ.isHoliday) cs.error else cs.onSurface,
+                        )
+                        val sub = buildString {
+                            if (occ.isHoliday) append("تعطیل رسمی · ")
+                            append(occ.category.labelFa)
+                            if (occ.subtitle.isNotBlank()) {
+                                append(" · ")
+                                append(occ.subtitle)
+                            }
+                        }
+                        Text(
+                            text = sub,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -368,5 +364,27 @@ fun CalendarScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AlmanacColumn(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium.tabular,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
