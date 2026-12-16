@@ -52,6 +52,9 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
@@ -517,18 +520,27 @@ fun SettingsScreen(
                     SegmentedSwitchRow(
                         title = "جعبه مرور هوشمند",
                         subtitle = "بخش مرور با تکرار بافاصله در تب برنامه‌ریز",
+                        icon = Icons.Rounded.Repeat,
+                        iconContainerColor = cs.primaryContainer,
+                        iconContentColor = cs.onPrimaryContainer,
                         checked = state.settings.reviewBoxEnabled,
                         onCheckedChange = { viewModel.onIntent(SettingsIntent.SetReviewBoxEnabled(it)) },
                     )
                     SegmentedSwitchRow(
                         title = "دکمه افزودن وظیفه در سمت راست",
                         subtitle = "قرارگیری دکمه + در سمت راست یا چپ ناوبار شناور",
+                        icon = Icons.Rounded.SwapHoriz,
+                        iconContainerColor = cs.secondaryContainer,
+                        iconContentColor = cs.onSecondaryContainer,
                         checked = state.settings.fabOnRight,
                         onCheckedChange = { viewModel.onIntent(SettingsIntent.SetFabOnRight(it)) },
                     )
                     SegmentedSwitchRow(
                         title = "حالت دمو (داده‌های نمونه)",
                         subtitle = "آزمایش برنامه بدون تغییر داده‌های اصلی",
+                        icon = Icons.Rounded.Science,
+                        iconContainerColor = cs.tertiaryContainer,
+                        iconContentColor = cs.onTertiaryContainer,
                         checked = state.settings.isDemoMode,
                         onCheckedChange = { viewModel.onIntent(SettingsIntent.SetDemoMode(it)) },
                     )
