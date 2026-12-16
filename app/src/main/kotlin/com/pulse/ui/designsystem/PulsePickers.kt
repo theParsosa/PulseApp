@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pulse.domain.date.JalaliCalendar
+import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.domain.text.toPersianDuration
 import com.pulse.domain.text.toPersianDurationCompact
@@ -805,14 +807,23 @@ fun PulseDurationPickerDialog(
                         },
                         valueRange = 5f..240f,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text("۵ د", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                        Text("۱ ساعت", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                        Text("۲ ساعت", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                        Text("۴ ساعت", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                    // Labels sit at their true positions on the linear 5..240 track
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        listOf(
+                            "۵ د" to 5,
+                            "۱ ساعت" to 60,
+                            "۲ ساعت" to 120,
+                            "۴ ساعت" to 240,
+                        ).forEach { (label, mark) ->
+                            val bias = (mark - 5) / 235f * 2f - 1f
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onSurfaceVariant,
+                                maxLines = 1,
+                                modifier = Modifier.align(BiasAlignment(bias, 0f)),
+                            )
+                        }
                     }
                 }
 
@@ -875,7 +886,7 @@ private fun DurationStepChip(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Text(
-            text = label,
+            text = label.bidiIsolate(),
             style = MaterialTheme.typography.labelMedium.tabular,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
