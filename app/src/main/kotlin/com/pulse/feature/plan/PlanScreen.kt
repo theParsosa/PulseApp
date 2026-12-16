@@ -1046,7 +1046,6 @@ private fun PlanOccurrenceRow(
             if (onReschedule != null && !occurrence.done) {
                 IconButton(
                     onClick = onReschedule,
-                    modifier = Modifier.size(34.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CalendarMonth,

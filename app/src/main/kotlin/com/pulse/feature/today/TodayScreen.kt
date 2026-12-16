@@ -1084,7 +1084,6 @@ private fun TodayHeroCard(
                                 )
                                 IconButton(
                                     onClick = { detailsExpanded = false },
-                                    modifier = Modifier.size(28.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
