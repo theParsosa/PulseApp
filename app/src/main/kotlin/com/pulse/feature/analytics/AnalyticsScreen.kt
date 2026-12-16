@@ -1,5 +1,9 @@
 package com.pulse.feature.analytics
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.border
 import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,9 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CalendarViewMonth
-import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -66,7 +68,6 @@ import com.pulse.domain.engine.StudyRhythmReport
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.domain.text.toPersianDurationCompact
-import com.pulse.ui.designsystem.BentoStatTile
 import com.pulse.ui.designsystem.RollingCounter
 import com.pulse.ui.designsystem.StudyStoryData
 import com.pulse.ui.designsystem.StudyStorySheet
@@ -188,20 +189,20 @@ fun AnalyticsRoute(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(bottom = 10.dp)
+                    .height(IntrinsicSize.Min)
+                    .border(1.dp, cs.outlineVariant, PulseShapes.Card)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                BentoStatTile(
+                MetricStat(
                     label = "مطالعه کل",
                     value = "${doneHours.toPersianDigits()} ساعت",
                     subValue = "از ${totalHours.toPersianDigits()} ساعت برنامه",
-                    icon = Icons.Rounded.Schedule,
-                    iconContainerColor = cs.secondaryContainer,
-                    iconContentColor = cs.onSecondaryContainer,
-                    motif = MaterialShapes.Sunny,
                     modifier = Modifier.weight(1f),
                 )
-                BentoStatTile(
+                VerticalDivider(color = cs.outlineVariant)
+                MetricStat(
                     label = if (latestMock != null) "آخرین آزمون" else "نرخ تکمیل",
                     value = if (latestMock != null) {
                         "${latestMock.scorePercent.toPersianScore()}٪"
@@ -213,10 +214,6 @@ fun AnalyticsRoute(
                     } else {
                         "${state.overallDoneTasks.toPersianDigits()} از ${state.overallTotalTasks.toPersianDigits()} وظیفه"
                     },
-                    icon = Icons.Rounded.Insights,
-                    iconContainerColor = cs.tertiaryContainer,
-                    iconContentColor = cs.onTertiaryContainer,
-                    motif = MaterialShapes.Cookie6Sided,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -242,7 +239,7 @@ fun AnalyticsRoute(
                     .fillMaxWidth()
                     .padding(bottom = 10.dp),
                 shape = PulseShapes.Card,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("تعادل مطالعه و حواس‌پرتی امروز", style = MaterialTheme.typography.titleMedium)
@@ -276,7 +273,7 @@ fun AnalyticsRoute(
                     .fillMaxWidth()
                     .padding(bottom = 10.dp),
                 shape = PulseShapes.Card,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -672,5 +669,38 @@ private fun ActivityHeatmapCard(
                 Text("بیشتر", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun MetricStat(
+    label: String,
+    value: String,
+    subValue: String,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = cs.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineSmall.tabular,
+            fontWeight = FontWeight.Bold,
+            color = cs.primary,
+            maxLines = 1,
+        )
+        Text(
+            text = subValue,
+            style = MaterialTheme.typography.bodySmall.tabular,
+            color = cs.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
