@@ -1,5 +1,10 @@
 package com.pulse.feature.plan
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.BorderStroke
 import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -40,7 +45,6 @@ import androidx.compose.material.icons.rounded.ViewKanban
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -650,34 +654,26 @@ fun PlanScreen(
                             val dayMinutes = dayItems.sumOf { it.item.estimatedMinutes }
 
                             item(key = "day-hdr-$dateIso") {
+                              Column(modifier = Modifier.padding(top = 12.dp)) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 6.dp, bottom = 2.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = dayTitle,
-                                            style = MaterialTheme.typography.titleSmall,
+                                            style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = if (dateIso == todayIso) cs.primary else cs.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = cs.surfaceContainerHigh,
-                                        ) {
-                                            Text(
-                                                text = dayMinutes.toPersianDurationCompact(),
-                                                style = MaterialTheme.typography.labelSmall.tabular,
-                                                color = cs.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                            )
-                                        }
+                                        Text(
+                                            text = "${dayItems.size.toPersianDigits()} وظیفه · ${dayMinutes.toPersianDurationCompact()}",
+                                            style = MaterialTheme.typography.labelMedium.tabular,
+                                            color = cs.onSurfaceVariant,
+                                        )
                                     }
                                     IconButton(
                                         onClick = {
@@ -685,16 +681,20 @@ fun PlanScreen(
                                             newTaskDefaultDate = dateIso
                                             showTaskEditor = true
                                         },
-                                        modifier = Modifier.size(30.dp),
                                     ) {
                                         Icon(
                                             Icons.Rounded.Add,
                                             contentDescription = "افزودن وظیفه به این روز",
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(20.dp),
                                             tint = cs.primary,
                                         )
                                     }
                                 }
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(bottom = 6.dp),
+                                    color = if (dateIso == todayIso) cs.primary.copy(alpha = 0.5f) else cs.outlineVariant,
+                                )
+                              }
                             }
 
                             itemsIndexed(
@@ -853,26 +853,31 @@ private fun TriageSummaryTile(
         color = container,
         modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            modifier = Modifier
+                .heightIn(min = 72.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = content)
-            Column {
-                Text(
-                    text = count.toPersianDigits(),
-                    style = MaterialTheme.typography.titleSmall.tabular,
-                    fontWeight = FontWeight.Bold,
-                    color = content,
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = content)
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = content.copy(alpha = 0.85f),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Text(
+                text = count.toPersianDigits(),
+                style = MaterialTheme.typography.headlineSmall.tabular,
+                fontWeight = FontWeight.Bold,
+                color = content,
+            )
         }
     }
 }
@@ -1062,21 +1067,41 @@ private fun KanbanGroupCard(
     onAdvance: (ResolvedStudyOccurrence) -> Unit,
     onEdit: (ResolvedStudyOccurrence) -> Unit,
 ) {
-    Card(
+    Surface(
         shape = PulseShapes.Card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = items.size.toPersianDigits(),
+                    style = MaterialTheme.typography.labelLarge.tabular,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (items.isEmpty()) {
                 Text(
                     text = "موردی در این ستون نیست",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                 )
             } else {
                 items.forEach { occ ->
@@ -1092,7 +1117,12 @@ private fun KanbanGroupCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(occ.item.title.bidiIsolate(), style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = occ.item.title.bidiIsolate(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                                 Text(
                                     text = "${occ.subject?.name ?: "عمومی"} · ${occ.item.estimatedMinutes.toPersianDuration()}",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1112,20 +1142,19 @@ private fun KanbanGroupCard(
 
 @Composable
 private fun EmptyPlanCard(title: String, body: String) {
-    Card(
-        shape = PulseShapes.Card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth(),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
