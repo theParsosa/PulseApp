@@ -1089,11 +1089,6 @@ private fun KanbanGroupCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Text(
-                    text = items.size.toPersianDigits(),
-                    style = MaterialTheme.typography.labelLarge.tabular,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             if (items.isEmpty()) {
                 Text(
