@@ -1,5 +1,7 @@
 package com.pulse.feature.plan
 
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.HorizontalDivider
@@ -640,7 +642,12 @@ fun PlanScreen(
                         item(key = "empty-list") {
                             EmptyPlanCard(
                                 title = "برنامه این بازه خالی است",
-                                body = "با دکمه + یک وظیفه جدید ثبت کن یا از دستیار هوشمند بخواه برایت برنامه‌ریزی کند.",
+                                body = "یک وظیفه تازه ثبت کن یا از دستیار هوشمند بخواه برنامه این بازه را بچیند.",
+                                onAddTask = {
+                                    editingItem = null
+                                    showTaskEditor = true
+                                },
+                                onAskAi = { showAiSheet = true },
                             )
                         }
                     } else {
@@ -1135,20 +1142,48 @@ private fun KanbanGroupCard(
 }
 
 @Composable
-private fun EmptyPlanCard(title: String, body: String) {
+private fun EmptyPlanCard(
+    title: String,
+    body: String,
+    onAddTask: () -> Unit,
+    onAskAi: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 40.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Surface(shape = CircleShape, color = cs.primaryContainer, modifier = Modifier.size(64.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Rounded.EventAvailable,
+                    contentDescription = null,
+                    tint = cs.onPrimaryContainer,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Text(
             text = body,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = cs.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(onClick = onAddTask, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("افزودن وظیفه")
+            }
+            TextButton(onClick = onAskAi, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("دستیار هوشمند")
+            }
+        }
     }
 }
