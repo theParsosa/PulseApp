@@ -13,8 +13,8 @@ android {
         applicationId = "com.pulse.study"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9003
-        versionName = "0.9.0-beta.3"
+        versionCode = 9004
+        versionName = "0.9.0-beta.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,11 +44,25 @@ android {
         }
     }
 
+    signingConfigs {
+        val ksPath = System.getenv("PULSE_KEYSTORE_PATH")
+            ?: "/Users/parsosa/.gemini/antigravity/scratch/pulse-release.jks"
+        val ksFile = file(ksPath)
+        if (ksFile.exists()) {
+            create("release") {
+                storeFile = ksFile
+                storePassword = System.getenv("PULSE_KEYSTORE_PASSWORD") ?: "PulseRelease#2026"
+                keyAlias = System.getenv("PULSE_KEY_ALIAS") ?: "pulse-release"
+                keyPassword = System.getenv("PULSE_KEY_PASSWORD") ?: "PulseRelease#2026"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
