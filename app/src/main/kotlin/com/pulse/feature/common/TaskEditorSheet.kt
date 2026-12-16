@@ -1,5 +1,9 @@
 package com.pulse.feature.common
 
+import com.pulse.domain.text.bidiIsolate
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.BorderStroke
 import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
@@ -215,7 +219,7 @@ fun TaskEditorSheet(
                 liveParsed?.let { parsed ->
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -229,10 +233,11 @@ fun TaskEditorSheet(
                                 modifier = Modifier.size(14.dp),
                             )
                             Text(
-                                text = "تشخیص خودکار: ${parsed.cleanTitle}",
+                                text = "تشخیص خودکار: ${parsed.cleanTitle.bidiIsolate()}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -337,7 +342,7 @@ fun TaskEditorSheet(
                             tint = priorityTint,
                         )
                     },
-                    label = { Text(priorityLabel) },
+                    label = { Text(priorityLabel.bidiIsolate(), maxLines = 1) },
                 )
                 FilterChip(
                     selected = expandedPanel == QuickExpandPanel.SUBJECT,
@@ -345,7 +350,7 @@ fun TaskEditorSheet(
                         expandedPanel = if (expandedPanel == QuickExpandPanel.SUBJECT) QuickExpandPanel.NONE else QuickExpandPanel.SUBJECT
                     },
                     leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                    label = { Text(subjectName) },
+                    label = { Text(subjectName.bidiIsolate(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp)) },
                 )
                 FilterChip(
                     selected = expandedPanel == QuickExpandPanel.RECURRENCE || recurrenceType != RecurrenceType.NONE,
@@ -369,7 +374,8 @@ fun TaskEditorSheet(
             AnimatedVisibility(visible = expandedPanel != QuickExpandPanel.NONE) {
                 Surface(
                     shape = PulseShapes.Control,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -404,7 +410,7 @@ fun TaskEditorSheet(
                                         FilterChip(
                                             selected = selectedSubjectId == sub.id,
                                             onClick = { selectedSubjectId = sub.id; expandedPanel = QuickExpandPanel.NONE },
-                                            label = { Text(sub.name) },
+                                            label = { Text(sub.name.bidiIsolate(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                         )
                                     }
                                     TextButton(onClick = onRequestNewSubject) {
@@ -547,7 +553,7 @@ fun TaskEditorSheet(
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerHighest
                     },
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ArrowUpward,
@@ -557,7 +563,7 @@ fun TaskEditorSheet(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.padding(10.dp),
+                        modifier = Modifier.padding(12.dp),
                     )
                 }
             }
