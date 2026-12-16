@@ -1,5 +1,9 @@
 package com.pulse.feature.ai
 
+import com.pulse.domain.text.bidiIsolate
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.BorderStroke
 import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -92,11 +96,12 @@ fun AiAssistantSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("دستیار هوشمند شخصی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("دستیار هوشمند شخصی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 TextButton(onClick = onOpenAiSettings) {
                     Text(if (state.hasApiKey) "تنظیمات کلید" else "اتصال کلید API")
@@ -116,15 +121,18 @@ fun AiAssistantSheet(
                     Surface(
                         onClick = { viewModel.onIntent(AiAssistantIntent.SetMode(m)) },
                         shape = CircleShape,
-                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.weight(1f),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) {
                         Text(
-                            text = label,
+                            text = label.bidiIsolate(),
                             style = MaterialTheme.typography.labelLarge,
                             color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
                             textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -134,18 +142,19 @@ fun AiAssistantSheet(
             if (proposal != null) {
                 Surface(
                     shape = PulseShapes.Control,
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = proposal.summaryFa,
+                        text = proposal.summaryFa.bidiIsolate(),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(12.dp),
                     )
                 }
 
                 if (proposal.groupsToCreate.isNotEmpty()) {
-                    Text("گروه‌های جدید", style = MaterialTheme.typography.labelLarge)
+                    Text("گروه‌های جدید", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                     proposal.groupsToCreate.forEachIndexed { idx, g ->
                         ProposalCheckRow(
                             checked = idx in state.selectedGroupIndices,
@@ -157,7 +166,7 @@ fun AiAssistantSheet(
                 }
 
                 if (proposal.tasksToCreate.isNotEmpty()) {
-                    Text("وظایف جدید", style = MaterialTheme.typography.labelLarge)
+                    Text("وظایف جدید", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                     proposal.tasksToCreate.forEachIndexed { idx, t ->
                         ProposalCheckRow(
                             checked = idx in state.selectedTaskIndices,
@@ -169,7 +178,7 @@ fun AiAssistantSheet(
                 }
 
                 if (proposal.tasksToUpdate.isNotEmpty()) {
-                    Text("ویرایش وظایف", style = MaterialTheme.typography.labelLarge)
+                    Text("ویرایش وظایف", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                     proposal.tasksToUpdate.forEachIndexed { idx, u ->
                         ProposalCheckRow(
                             checked = idx in state.selectedUpdateIndices,
@@ -181,7 +190,7 @@ fun AiAssistantSheet(
                 }
 
                 if (proposal.tasksToDelete.isNotEmpty()) {
-                    Text("حذف وظایف", style = MaterialTheme.typography.labelLarge)
+                    Text("حذف وظایف", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                     proposal.tasksToDelete.forEachIndexed { idx, d ->
                         ProposalCheckRow(
                             checked = idx in state.selectedDeleteIndices,
@@ -193,7 +202,7 @@ fun AiAssistantSheet(
                 }
 
                 if (proposal.goalsToCreate.isNotEmpty()) {
-                    Text("اهداف جدید", style = MaterialTheme.typography.labelLarge)
+                    Text("اهداف جدید", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                     proposal.goalsToCreate.forEachIndexed { idx, g ->
                         ProposalCheckRow(
                             checked = idx in state.selectedGoalIndices,
@@ -205,7 +214,7 @@ fun AiAssistantSheet(
                 }
 
                 if (proposal.flashcardsToCreate.isNotEmpty()) {
-                    Text("کارت‌های مرور پیشنهادی", style = MaterialTheme.typography.labelLarge)
+                    Text("کارت‌های مرور پیشنهادی", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                     proposal.flashcardsToCreate.forEachIndexed { idx, c ->
                         ProposalCheckRow(
                             checked = idx in state.selectedCardIndices,
@@ -217,7 +226,7 @@ fun AiAssistantSheet(
                 }
 
                 if (proposal.reschedules.isNotEmpty()) {
-                    Text("جابه‌جایی زمانی", style = MaterialTheme.typography.labelLarge)
+                    Text("جابه‌جایی زمانی", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                     proposal.reschedules.forEachIndexed { idx, r ->
                         ProposalCheckRow(
                             checked = idx in state.selectedRescheduleIndices,
@@ -234,19 +243,19 @@ fun AiAssistantSheet(
                 ) {
                     OutlinedButton(
                         onClick = { viewModel.onIntent(AiAssistantIntent.ClearProposal) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         shape = CircleShape,
                     ) {
-                        Text("بازگشت")
+                        Text("بازگشت", maxLines = 1)
                     }
                     if (state.totalSelectedCount > 0) {
                         Button(
                             onClick = { viewModel.onIntent(AiAssistantIntent.ConfirmAndExecute) },
                             enabled = !state.isBusy,
-                            modifier = Modifier.weight(1.5f),
+                            modifier = Modifier.weight(1.5f).heightIn(min = 48.dp),
                             shape = CircleShape,
                         ) {
-                            Text("تایید و اعمال (${state.totalSelectedCount.toPersianDigits()} مورد)")
+                            Text("تایید و اعمال (${state.totalSelectedCount.toPersianDigits()} مورد)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -291,7 +300,7 @@ fun AiAssistantSheet(
                     Button(
                         onClick = { viewModel.onIntent(AiAssistantIntent.GenerateDirect) },
                         enabled = !state.isBusy && state.userInput.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = CircleShape,
                     ) {
                         if (state.isBusy) {
@@ -303,7 +312,7 @@ fun AiAssistantSheet(
                 } else {
                     OutlinedButton(
                         onClick = { viewModel.onIntent(AiAssistantIntent.BuildZeroKeyPrompt) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = CircleShape,
                     ) {
                         Text("۱. ساخت پرامپت هوشمند")
@@ -311,8 +320,9 @@ fun AiAssistantSheet(
 
                     if (state.generatedPrompt.isNotBlank()) {
                         Surface(
-                            shape = PulseShapes.Chip,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = PulseShapes.Control,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
@@ -349,7 +359,7 @@ fun AiAssistantSheet(
                         Button(
                             onClick = { viewModel.onIntent(AiAssistantIntent.ParsePastedProposal) },
                             enabled = state.pastedResponse.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             shape = CircleShape,
                         ) {
                             Text("۳. بررسی و پیش‌نمایش تغییرات")
@@ -372,21 +382,24 @@ private fun ProposalCheckRow(
     Surface(
         onClick = onToggle,
         shape = PulseShapes.Chip,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(checked = checked, onCheckedChange = { onToggle() })
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(title.bidiIsolate(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitle.isNotBlank()) {
                     Text(
-                        subtitle,
+                        subtitle.bidiIsolate(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
