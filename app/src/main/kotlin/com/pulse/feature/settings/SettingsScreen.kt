@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Visibility
@@ -60,6 +61,7 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -94,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pulse.BuildConfig
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.system.DistractionTracker
@@ -629,6 +632,100 @@ fun SettingsScreen(
                             }
                         },
                     )
+                }
+            }
+
+            item(key = "app-update") {
+                SegmentedGroup(title = "به‌روزرسانی برنامه") {
+                    SegmentedBlock {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    ArtBadge(
+                                        icon = Icons.Rounded.SystemUpdate,
+                                        containerColor = if (state.availableUpdate != null) cs.primaryContainer else cs.surfaceContainerHighest,
+                                        contentColor = if (state.availableUpdate != null) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "نسخه فعلی: ${BuildConfig.VERSION_NAME}",
+                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                        )
+                                        Text(
+                                            text = state.updateStatusText ?: "بررسی خودکار از GitHub Releases",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = cs.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.onIntent(SettingsIntent.CheckForUpdate) },
+                                    enabled = !state.isCheckingUpdate && !state.isDownloadingUpdate,
+                                ) {
+                                    Text(if (state.isCheckingUpdate) "در حال بررسی..." else "بررسی")
+                                }
+                            }
+
+                            state.availableUpdate?.let { upd ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = cs.primaryContainer.copy(alpha = 0.45f),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = "نسخه جدید ${upd.versionTag} آماده دانلود است",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = cs.onPrimaryContainer,
+                                        )
+                                        if (upd.releaseNotes.isNotBlank()) {
+                                            Text(
+                                                text = upd.releaseNotes.take(240),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = cs.onSurfaceVariant,
+                                            )
+                                        }
+                                        if (state.isDownloadingUpdate) {
+                                            LinearProgressIndicator(
+                                                progress = { state.downloadProgress },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Text(
+                                                text = "${(state.downloadProgress * 100).toInt().toPersianDigits()}٪ دانلود شده",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = cs.onSurfaceVariant,
+                                            )
+                                        } else {
+                                            Button(
+                                                onClick = { viewModel.onIntent(SettingsIntent.DownloadAndInstallUpdate) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = CircleShape,
+                                            ) {
+                                                Text("دانلود و نصب مستقیم")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

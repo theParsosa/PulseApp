@@ -14,6 +14,8 @@ import com.pulse.data.calendar.DeviceCalendarRepository
 import com.pulse.data.preferences.PulsePreferences
 import com.pulse.data.preferences.PulseSettings
 import com.pulse.data.sync.PulseRepository
+import com.pulse.data.update.AppUpdateChecker
+import com.pulse.data.update.AvailableAppUpdate
 import com.pulse.domain.model.AppError
 import com.pulse.domain.model.DeviceCalendarInfo
 import com.pulse.domain.text.toPersianDigits
@@ -37,6 +39,11 @@ data class SettingsUiState(
     val aiConfig: AiProviderConfig = AiProviderConfig(),
     val hasAiKey: Boolean = false,
     val isTestingAi: Boolean = false,
+    val isCheckingUpdate: Boolean = false,
+    val availableUpdate: AvailableAppUpdate? = null,
+    val isDownloadingUpdate: Boolean = false,
+    val downloadProgress: Float = 0f,
+    val updateStatusText: String? = null,
 )
 
 sealed interface SettingsIntent {
@@ -64,6 +71,10 @@ sealed interface SettingsIntent {
     data class SetFinishBellStyle(val style: String) : SettingsIntent
     data class SetReminderEnabled(val enabled: Boolean) : SettingsIntent
     data class SetReminderTime(val hour: Int, val minute: Int) : SettingsIntent
+    data object CheckForUpdate : SettingsIntent
+    data object CheckForUpdateSilent : SettingsIntent
+    data object DownloadAndInstallUpdate : SettingsIntent
+    data object DismissAvailableUpdate : SettingsIntent
 }
 
 sealed interface SettingsEffect {
@@ -87,6 +98,7 @@ class SettingsViewModel(
     private val calendarRepository: DeviceCalendarRepository? = null,
     private val aiKeyStore: AiKeyStore? = null,
     private val byokAiClient: ByokAiClient? = null,
+    private val updateChecker: AppUpdateChecker? = null,
 ) : BaseViewModel<SettingsUiState, SettingsIntent, SettingsEffect>(
     SettingsUiState(
         enablePrivateSync = editionConfig.enablePrivateSync,
@@ -96,6 +108,7 @@ class SettingsViewModel(
 ) {
     private val calendarsFlow = MutableStateFlow<List<DeviceCalendarInfo>>(emptyList())
     private val isTestingAiFlow = MutableStateFlow(false)
+    private val updateStateFlow = MutableStateFlow(UpdateUiSlice())
 
     init {
         launchGuarded {
@@ -110,7 +123,7 @@ class SettingsViewModel(
         } else {
             kotlinx.coroutines.flow.flowOf(Triple(AiProviderConfig(), false, false))
         }
-        combine(prefs.settings, repository.activePlan, calendarsFlow, aiFlow) { s, plan, cals, ai ->
+        combine(prefs.settings, repository.activePlan, calendarsFlow, aiFlow, updateStateFlow) { s, plan, cals, ai, upd ->
             SettingsUiState(
                 settings = s,
                 planVersion = plan?.version ?: 1,
@@ -123,6 +136,11 @@ class SettingsViewModel(
                 aiConfig = ai.first,
                 hasAiKey = ai.second,
                 isTestingAi = ai.third,
+                isCheckingUpdate = upd.checking,
+                availableUpdate = upd.available,
+                isDownloadingUpdate = upd.downloading,
+                downloadProgress = upd.progress,
+                updateStatusText = upd.statusText,
             )
         }.onEach { updateState { it } }.launchIn(viewModelScope)
     }
@@ -258,6 +276,85 @@ class SettingsViewModel(
                 val s = prefs.settings.first()
                 StudyReminderScheduler.sync(context, s.reminderEnabled, intent.hour, intent.minute)
             }
+            SettingsIntent.CheckForUpdate -> runUpdateCheck(silent = false)
+            SettingsIntent.CheckForUpdateSilent -> runUpdateCheck(silent = true)
+            SettingsIntent.DownloadAndInstallUpdate -> launchGuarded {
+                val checker = updateChecker ?: return@launchGuarded
+                val upd = updateStateFlow.value.available ?: return@launchGuarded
+                if (!checker.canRequestPackageInstalls()) {
+                    emitEffect(SettingsEffect.ShowMessage("اجازه نصب برنامه از این منبع را فعال کنید و دوباره بزنید"))
+                    checker.openInstallPermissionSettings()
+                    return@launchGuarded
+                }
+                updateStateFlow.value = updateStateFlow.value.copy(
+                    downloading = true,
+                    progress = 0f,
+                    statusText = "در حال دانلود نسخه ${upd.versionTag}...",
+                )
+                checker.downloadApk(upd.apkDownloadUrl) { p ->
+                    updateStateFlow.value = updateStateFlow.value.copy(progress = p)
+                }.onSuccess { apkFile ->
+                    updateStateFlow.value = updateStateFlow.value.copy(
+                        downloading = false,
+                        progress = 1f,
+                        statusText = "فایل آماده نصب است",
+                    )
+                    checker.launchApkInstaller(apkFile)
+                }.onFailure { err ->
+                    val msg = err.message ?: "خطا در دانلود به‌روزرسانی"
+                    updateStateFlow.value = updateStateFlow.value.copy(
+                        downloading = false,
+                        statusText = msg,
+                    )
+                    emitEffect(SettingsEffect.ShowMessage(msg))
+                }
+            }
+            SettingsIntent.DismissAvailableUpdate -> {
+                updateStateFlow.value = updateStateFlow.value.copy(available = null)
+            }
         }
     }
+
+    private fun runUpdateCheck(silent: Boolean) = launchGuarded {
+        val checker = updateChecker ?: return@launchGuarded
+        if (updateStateFlow.value.checking) return@launchGuarded
+        updateStateFlow.value = updateStateFlow.value.copy(
+            checking = true,
+            statusText = if (silent) null else "در حال بررسی نسخه جدید...",
+        )
+        checker.checkForUpdate()
+            .onSuccess { found ->
+                updateStateFlow.value = updateStateFlow.value.copy(
+                    checking = false,
+                    available = found,
+                    statusText = if (found != null) {
+                        "نسخه جدید ${found.versionTag} در دسترس است"
+                    } else if (!silent) {
+                        "شما از آخرین نسخه استفاده می‌کنید"
+                    } else {
+                        null
+                    },
+                )
+                if (!silent && found == null) {
+                    emitEffect(SettingsEffect.ShowMessage("نسخه شما به‌روز است"))
+                }
+            }
+            .onFailure { err ->
+                updateStateFlow.value = updateStateFlow.value.copy(
+                    checking = false,
+                    statusText = if (silent) null else (err.message ?: "خطا در ارتباط با گیت‌هاب"),
+                )
+                if (!silent) {
+                    emitEffect(SettingsEffect.ShowMessage(err.message ?: "خطا در بررسی نسخه جدید"))
+                }
+            }
+    }
+
+    private data class UpdateUiSlice(
+        val checking: Boolean = false,
+        val available: AvailableAppUpdate? = null,
+        val downloading: Boolean = false,
+        val progress: Float = 0f,
+        val statusText: String? = null,
+    )
 }

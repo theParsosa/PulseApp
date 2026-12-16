@@ -11,6 +11,7 @@ import com.pulse.data.database.PulseDatabaseHolder
 import com.pulse.data.network.PulseApiClient
 import com.pulse.data.preferences.PulsePreferences
 import com.pulse.data.sync.PulseRepository
+import com.pulse.data.update.AppUpdateChecker
 import com.pulse.feature.ai.AiAssistantViewModel
 import com.pulse.feature.analytics.AnalyticsViewModel
 import com.pulse.feature.calendar.CalendarViewModel
@@ -40,6 +41,7 @@ val appModule = module {
     single { ByokAiClient(OkHttp.create()) }
     single { PulseAiContextBuilder(get()) }
     single { AiProposalExecutor(get()) }
+    single { AppUpdateChecker(androidContext()) }
     single {
         PulseRepository(
             context = androidContext(),
@@ -56,7 +58,7 @@ val appModule = module {
     viewModel { PlanViewModel(get(), get(), get(), get()) }
     viewModel { ErrorsViewModel(get(), get()) }
     viewModel { AnalyticsViewModel(get(), get(), get(), get(), get()) }
-    viewModel { SettingsViewModel(androidContext(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { SettingsViewModel(androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { AiAssistantViewModel(get(), get(), get(), get()) }
     viewModel { CalendarViewModel(get(), get(), get()) }
 }

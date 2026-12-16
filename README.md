@@ -1,22 +1,68 @@
-# Pulse
+<div dir="rtl">
 
-**Pulse** (`v0.9.0-beta.1`) is a modern, Material 3 Expressive Android task planner, focus timer, and tri-calendar assistant designed for effortless daily organization.
+# Pulse (پالس)
 
-> **Beta Notice:** This is an early public beta release (`0.9.0-beta.1`) for testing and gathering feature feedback before `1.0.0`. Please open an Issue with any bugs, UI suggestions, or feature ideas!
+**برنامه‌ریز روزانه، تایمر تمرکز و تقویم سه‌گانه فارسی با دستیار هوشمند**
 
-## Key Features
-- **Today Dashboard:** Interactive finger-scrubbable Week-to-Month Jalali calendar morph, rotating ambient hero card, and quick essential-task filter.
-- **Planner & Organizer:** Clear Day-by-Day agenda, 1-tap Inbox triage, overdue recovery, Kanban workflow board, and Goals tracker.
-- **Todoist-Inspired Priorities (`P1`–`P4`):** Color-coded priority rings and flags across Today, Planner, and Editor.
-- **Persian Natural Language Task Creation:** Colloquial parsing for dates, times, durations, priorities, and recurring schedules (`هر جمعه`, `۲۳ ام هر ماه`, `فردا ۳ بعد از ظهر`, `یه ربع به ۵ عصر`).
-- **Animated Custom Pickers:** Circular analog-style animated clock dial (`PulseTimePickerDialog`) and 1-tap Jalali date picker (`PulseDatePickerDialog`).
-- **Autonomous AI Assistant (BYOK & Zero-Key):** Natural-language assistant that infers intent to create groups, schedule/update/delete tasks, set goals, or rebalance overdue items.
-- **Focus & Pomodoro Timer:** Full-screen morphing timer with ambient audio, Pomodoro rounds, and persistent ongoing foreground notification.
-- **Tri-Calendar:** Simultaneous Jalali, Gregorian, and Hijri calendar with toggleable Iranian, religious, world, and historical occasions.
+[![GitHub Release](https://img.shields.io/github/v/release/theParsosa/PulseApp?include_prereleases&label=نسخه%20فعلی&color=0F766E)](https://github.com/theParsosa/PulseApp/releases)
+[![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-141619)](https://github.com/theParsosa/PulseApp/releases)
+[![Language](https://img.shields.io/badge/Kotlin-Compose%20Material%203-0F766E)](#معماری-فنی)
 
-## Download Beta
-Grab the latest APK from [GitHub Releases](https://github.com/theParsosa/PulseApp/releases).
+![پوستر معرفی پالس](docs/assets/pulse-poster.png)
 
-## Contributors
-- **Parsa Khoshsima** ([@theParsosa](https://github.com/theParsosa)) — Creator & Lead Developer
-- **Antigravity (Google DeepMind)** — AI Engineering, Architecture & UI/UX Contributor
+> **نسخه بتای عمومی (`0.9.0-beta.3`)**  
+> این نسخه برای آزمایش امکانات، کشف باگ‌ها و دریافت پیشنهادهای شما پیش از انتشار نسخه `1.0.0` منتشر شده است. نظر یا پیشنهادتان را در بخش [Issues](https://github.com/theParsosa/PulseApp/issues) ثبت کنید.
+
+---
+
+## قابلیت‌های کلیدی
+
+| بخش | امکانات اصلی |
+| :--- | :--- |
+| **داشبورد امروز** | کارت تعاملی روز، جابه‌جایی پیوسته تقویم هفتگی به ماهانه با کشیدن انگشت، فیلتر سریع وظایف ضروری و کارت خلاصه تصویری روزانه |
+| **برنامه‌ریز و ساماندهی** | تایم‌لاین روزبه‌روز، نوار سه‌گانه صندوق/عقب‌افتاده/اهداف، انتقال یک‌ضرب عقب‌افتاده‌ها به امروز، تخته وضعیت (کانبان) و جعبه مرور بافاصله (اختیاری) |
+| **پردازش زبان محاوره‌ای فارسی** | درک خودکار عبارت‌هایی مثل `خوندن شیمی فردا ساعت ۷ صبح`، `هر جمعه`، `۲۳ ام هر ماه`، `یه ربع به ۵ عصر`، `یک روز در میان` و `فوری` |
+| **اولویت‌بندی ۴ سطحی Todoist** | سطوح `P1` تا `P4` با دایره تیک و پرچم رنگی در تمام نماها |
+| **انتخابگرهای اختصاصی** | ساعت دایره‌ای انیمیشنی با دقت ۱ دقیقه، اسلایدر مینیمال مدت‌زمان (`۱` تا `۳۶۰` دقیقه) و تقویم انتخاب سریع تاریخ شمسی |
+| **دستیار هوشمند خودکار** | تشخیص نیت از متن آزاد فارسی برای ساخت گروه، زمان‌بندی، ویرایش، حذف، ثبت هدف یا بازچینی عقب‌افتاده‌ها (با کلید شخصی BYOK یا حالت کپی/پیست بدون کلید) |
+| **تایمر تمرکز و پومودورو** | شمارش معکوس تمام‌صفحه با صدای محیطی، چرخه‌های پومودورو و ناتیفیکیشن ثابت حتی پس از بستن برنامه |
+| **تقویم سه‌گانه** | نمایش هم‌زمان شمسی، میلادی و قمری همراه با مناسبت‌های ملی، ایران باستان، مذهبی، جهانی و وقایع تاریخی (قابل فیلتر) |
+| **به‌روزرسانی درون‌برنامه‌ای** | بررسی خودکار GitHub Releases، دانلود مستقیم و نصب از داخل خود اپلیکیشن |
+
+---
+
+## جریان کار در پالس
+
+```mermaid
+flowchart LR
+    A["ثبت سریع با زبان محاوره"] --> B["صندوق یا زمان‌بندی روزانه"]
+    B --> C["اجرای تایمر یا پومودورو"]
+    C --> D["تحلیل پیشرفت و کارت خلاصه"]
+    E["دستیار هوشمند خودکار"] -.->|"بازچینی و ساخت برنامه"| B
+```
+
+---
+
+## نصب نسخه بتا روی اندروید
+
+1. وارد بخش [Releases](https://github.com/theParsosa/PulseApp/releases) شوید و فایل `Pulse-v*.apk` را دانلود کنید.
+2. فایل را روی گوشی اندروید ۸ به بالا نصب کنید.
+3. از آن پس برنامه به‌صورت خودکار (یا از بخش **تنظیمات ← به‌روزرسانی برنامه**) نسخه‌های جدید را بررسی، دانلود و نصب می‌کند.
+
+---
+
+## معماری فنی
+
+پروژه با ساختار چندماژوله در **Kotlin** و **Jetpack Compose (Material 3 Expressive)** توسعه داده شده است:
+
+- `:core:domain` — مدل‌های خالص، موتور تکرار (`RecurrenceEngine`)، تقویم شمسی و قمری، مناسبت‌ها و پردازشگر زبان فارسی (`PersianTaskNlpParser`)
+- `:app` — معماری MVI، پایگاه‌داده `Room` (نسخه ۳)، تزریق وابستگی `Koin`، سرویس پس‌زمینه تایمر (`FocusTimerService`)، کلاینت هوشمند (`ByokAiClient`) و بررسی آپدیت (`AppUpdateChecker`)
+
+---
+
+## مشارکت‌کنندگان (Contributors)
+
+- **Parsa Khoshsima** ([@theParsosa](https://github.com/theParsosa)) — طراح محصول و توسعه‌دهنده اصلی
+- **Antigravity (Google DeepMind)** — مهندسی نرم‌افزار، معماری و طراحی رابط کاربری
+
+</div>

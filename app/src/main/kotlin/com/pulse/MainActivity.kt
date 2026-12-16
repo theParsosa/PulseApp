@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -42,11 +43,16 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,6 +84,7 @@ import com.pulse.feature.plan.PlanIntent
 import com.pulse.feature.plan.PlanRoute
 import com.pulse.feature.plan.PlanViewMode
 import com.pulse.feature.plan.PlanViewModel
+import com.pulse.feature.settings.SettingsIntent
 import com.pulse.feature.settings.SettingsScreen
 import com.pulse.feature.settings.SettingsViewModel
 import com.pulse.feature.today.CancelFocusConfirmDialog
@@ -160,6 +167,11 @@ private fun PulseRoot(
     val fabOnRight = settingsState.settings.fabOnRight
     var showGlobalTaskEditor by remember { mutableStateOf(false) }
     var showGlobalSubjectManager by remember { mutableStateOf(false) }
+    var updateDialogDismissed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        settingsVm.onIntent(SettingsIntent.CheckForUpdateSilent)
+    }
 
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(
@@ -489,6 +501,50 @@ private fun PulseRoot(
                     existingCount = todayState.subjects.size,
                     onDismiss = { showGlobalSubjectManager = false },
                     onSave = { subject -> todayVm.onIntent(TodayIntent.SaveSubject(subject)) },
+                )
+            }
+
+            val availUpd = settingsState.availableUpdate
+            if (availUpd != null && !updateDialogDismissed && overlay == null) {
+                AlertDialog(
+                    onDismissRequest = { if (!settingsState.isDownloadingUpdate) updateDialogDismissed = true },
+                    title = { Text("نسخه جدید ${availUpd.versionTag}") },
+                    text = {
+                        androidx.compose.foundation.layout.Column(
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = availUpd.releaseNotes.ifBlank { "به‌روزرسانی جدید Pulse آماده دانلود و نصب است." }
+                                    .take(260),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            if (settingsState.isDownloadingUpdate) {
+                                LinearProgressIndicator(
+                                    progress = { settingsState.downloadProgress },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    text = "${(settingsState.downloadProgress * 100).toInt().toPersianDigits()}٪ دانلود شده",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = { settingsVm.onIntent(SettingsIntent.DownloadAndInstallUpdate) },
+                            enabled = !settingsState.isDownloadingUpdate,
+                        ) {
+                            Text(if (settingsState.isDownloadingUpdate) "در حال دانلود..." else "دانلود و نصب")
+                        }
+                    },
+                    dismissButton = {
+                        if (!settingsState.isDownloadingUpdate) {
+                            TextButton(onClick = { updateDialogDismissed = true }) {
+                                Text("بعداً")
+                            }
+                        }
+                    },
                 )
             }
 

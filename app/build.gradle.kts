@@ -13,8 +13,8 @@ android {
         applicationId = "com.pulse.study"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9002
-        versionName = "0.9.0-beta.2"
+        versionCode = 9003
+        versionName = "0.9.0-beta.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
