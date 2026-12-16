@@ -1,5 +1,6 @@
 package com.pulse.feature.common
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -79,7 +80,7 @@ fun SubjectManagerSheet(
                 placeholder = { Text("مثلاً: ریاضی، زبان، فیزیولوژی") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = PulseShapes.Control,
             )
 
             Text("رنگ برچسب", style = MaterialTheme.typography.labelLarge)

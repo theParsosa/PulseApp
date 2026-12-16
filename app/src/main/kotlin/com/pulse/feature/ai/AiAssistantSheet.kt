@@ -1,5 +1,6 @@
 package com.pulse.feature.ai
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -133,7 +134,7 @@ fun AiAssistantSheet(
             val proposal = state.proposal
             if (proposal != null) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PulseShapes.Control,
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -276,7 +277,7 @@ fun AiAssistantSheet(
                     minLines = 3,
                     maxLines = 6,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PulseShapes.Control,
                 )
 
                 state.errorText?.let { err ->
@@ -311,7 +312,7 @@ fun AiAssistantSheet(
 
                     if (state.generatedPrompt.isNotBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = PulseShapes.Chip,
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -343,7 +344,7 @@ fun AiAssistantSheet(
                             minLines = 3,
                             maxLines = 6,
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = PulseShapes.Control,
                         )
 
                         Button(
@@ -371,7 +372,7 @@ private fun ProposalCheckRow(
 ) {
     Surface(
         onClick = onToggle,
-        shape = RoundedCornerShape(14.dp),
+        shape = PulseShapes.Chip,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {

@@ -187,7 +187,7 @@ fun ErrorsRoute(
         if (state.reviewItems.isEmpty()) {
             item(key = "review-tasks-empty") {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = PulseShapes.Control,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -506,7 +506,7 @@ private fun FlipErrorCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(150.dp)
-                                .clip(RoundedCornerShape(16.dp)),
+                                .clip(PulseShapes.Control),
                         )
                     }
                 }

@@ -1,5 +1,6 @@
 package com.pulse.feature.settings
 
+import com.pulse.ui.designsystem.PulseShapes
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -590,7 +591,7 @@ fun SettingsScreen(
                             onClick = { planPicker.launch(arrayOf("application/json")) },
                             trailing = {
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = PulseShapes.Chip,
                                     color = cs.surfaceContainerHighest,
                                 ) {
                                     Row(
@@ -681,7 +682,7 @@ fun SettingsScreen(
 
                             state.availableUpdate?.let { upd ->
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = PulseShapes.Chip,
                                     color = cs.primaryContainer.copy(alpha = 0.45f),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {

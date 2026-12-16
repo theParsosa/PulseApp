@@ -215,7 +215,7 @@ fun CalendarScreen(
         if (state.occasions.isEmpty()) {
             item(key = "no-occasions") {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = PulseShapes.Control,
                     color = cs.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {

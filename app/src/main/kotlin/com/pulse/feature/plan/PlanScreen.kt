@@ -376,7 +376,7 @@ fun PlanScreen(
                 if (goalsExpanded) {
                     item(key = "goals-drawer") {
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = PulseShapes.Control,
                             color = cs.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -720,7 +720,7 @@ fun PlanScreen(
                             item(key = "inbox-cta-footer") {
                                 Surface(
                                     onClick = { onIntent(PlanIntent.SetViewMode(PlanViewMode.KANBAN)) },
-                                    shape = RoundedCornerShape(18.dp),
+                                    shape = PulseShapes.Control,
                                     color = cs.secondaryContainer.copy(alpha = 0.5f),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -849,7 +849,7 @@ private fun TriageSummaryTile(
     }
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = PulseShapes.Control,
         color = container,
         modifier = modifier,
     ) {
@@ -1082,7 +1082,7 @@ private fun KanbanGroupCard(
                 items.forEach { occ ->
                     Surface(
                         onClick = { onEdit(occ) },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = PulseShapes.Chip,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth(),
                     ) {

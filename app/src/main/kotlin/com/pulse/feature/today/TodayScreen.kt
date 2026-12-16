@@ -603,7 +603,7 @@ fun TodayScreen(
                 item(key = "completed-header") {
                     Surface(
                         onClick = { onIntent(TodayIntent.ToggleShowCompleted) },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = PulseShapes.Control,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1142,7 +1142,7 @@ private fun TodayHeroCard(
                                     subjectTotals.forEach { (subject, pair) ->
                                         val (done, total) = pair
                                         Surface(
-                                            shape = RoundedCornerShape(14.dp),
+                                            shape = PulseShapes.Chip,
                                             color = cs.surface.copy(alpha = 0.55f),
                                             contentColor = cs.onSurface,
                                         ) {
@@ -1160,7 +1160,7 @@ private fun TodayHeroCard(
                                     PulseHaptics.tap(view)
                                     onOpenStoryCard()
                                 },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = PulseShapes.Chip,
                                 color = cs.surface.copy(alpha = 0.72f),
                                 contentColor = cs.onSurface,
                             ) {
@@ -1254,7 +1254,7 @@ private fun TodayInsightBar(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = PulseShapes.Control,
         color = cs.surfaceContainerLow,
     ) {
         FlowRow(
@@ -1596,7 +1596,7 @@ private fun WeekDayCell(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(14.dp)
+    val shape = PulseShapes.Chip
     val fg = when {
         chip.isSelected -> scheme.onPrimary
         chip.isRedDay -> scheme.error

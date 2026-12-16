@@ -211,7 +211,7 @@ fun StudyStorySheet(
                             )
                         }
                     },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PulseShapes.Control,
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
@@ -231,7 +231,7 @@ fun StudyStorySheet(
                             busy = false
                         }
                     },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PulseShapes.Control,
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),

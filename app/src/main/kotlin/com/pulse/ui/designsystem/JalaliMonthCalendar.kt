@@ -325,7 +325,7 @@ fun JalaliMonthCalendar(
                 val isFriday = remember(selectedLocal) { selectedLocal.dayOfWeek == DayOfWeek.FRIDAY }
 
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PulseShapes.Control,
                     color = cs.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -422,7 +422,7 @@ private fun CalendarDayCell(
         else -> null
     }
 
-    val shape = RoundedCornerShape(14.dp)
+    val shape = PulseShapes.Chip
     val a11yLabel = buildString {
         append(dayNumber.toPersianDigits())
         if (isToday) append(" امروز")

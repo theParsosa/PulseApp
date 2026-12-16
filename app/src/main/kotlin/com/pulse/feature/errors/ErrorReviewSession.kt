@@ -148,7 +148,7 @@ internal fun ErrorReviewSession(
                                     model = file,
                                     contentDescription = "عکس پیوست کارت",
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(16.dp)),
+                                    modifier = Modifier.fillMaxWidth().height(240.dp).clip(PulseShapes.Control),
                                 )
                             }
                         }

@@ -215,7 +215,7 @@ fun PulseTimePickerDialog(
                                     PulseHaptics.tap(view)
                                     dialMode = ClockDialMode.HOUR
                                 },
-                                shape = RoundedCornerShape(18.dp),
+                                shape = PulseShapes.Control,
                                 color = hourTileColor,
                                 modifier = Modifier
                                     .width(78.dp)
@@ -244,7 +244,7 @@ fun PulseTimePickerDialog(
                                     PulseHaptics.tap(view)
                                     dialMode = ClockDialMode.MINUTE
                                 },
-                                shape = RoundedCornerShape(18.dp),
+                                shape = PulseShapes.Control,
                                 color = minuteTileColor,
                                 modifier = Modifier
                                     .width(78.dp)

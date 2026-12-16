@@ -1,5 +1,6 @@
 package com.pulse.feature.common
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -368,7 +369,7 @@ fun TaskEditorSheet(
             // Expandable compact sub-panel
             AnimatedVisibility(visible = expandedPanel != QuickExpandPanel.NONE) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PulseShapes.Control,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {

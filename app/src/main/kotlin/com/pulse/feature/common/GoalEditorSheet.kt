@@ -1,5 +1,6 @@
 package com.pulse.feature.common
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -93,7 +94,7 @@ fun GoalEditorSheet(
                 placeholder = { Text("مثلاً: امتحان میان‌ترم، تحویل پروژه، آزمون") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = PulseShapes.Control,
             )
 
             Text("نوع هدف", style = MaterialTheme.typography.labelLarge)
@@ -117,7 +118,7 @@ fun GoalEditorSheet(
             Text("تاریخ هدف", style = MaterialTheme.typography.labelLarge)
             Surface(
                 onClick = { showDatePicker = true },
-                shape = RoundedCornerShape(16.dp),
+                shape = PulseShapes.Control,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -164,7 +165,7 @@ fun GoalEditorSheet(
                 label = { Text("یادداشت (اختیاری)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = PulseShapes.Control,
             )
 
             Row(

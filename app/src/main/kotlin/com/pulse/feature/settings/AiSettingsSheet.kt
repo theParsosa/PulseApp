@@ -1,5 +1,6 @@
 package com.pulse.feature.settings
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -88,7 +89,7 @@ fun AiSettingsSheet(
             }
 
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = PulseShapes.Chip,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -123,7 +124,7 @@ fun AiSettingsSheet(
                 label = { Text("نام مدل (Model ID)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = PulseShapes.Control,
             )
 
             if (provider == AiProviderType.CUSTOM_OPENAI) {
@@ -134,7 +135,7 @@ fun AiSettingsSheet(
                     placeholder = { Text("https://api.example.com/v1") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PulseShapes.Control,
                 )
             }
 
@@ -154,7 +155,7 @@ fun AiSettingsSheet(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = PulseShapes.Control,
             )
 
             val builtConfig = AiProviderConfig(

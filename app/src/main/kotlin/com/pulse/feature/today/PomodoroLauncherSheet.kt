@@ -152,7 +152,7 @@ fun PomodoroLauncherSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PulseShapes.Control,
                     color = cs.primaryContainer,
                     contentColor = cs.onPrimaryContainer,
                     modifier = Modifier.size(44.dp),
@@ -241,7 +241,7 @@ fun PomodoroLauncherSheet(
                                     longBreakMinutes = item.longBreakMinutes
                                     roundsCount = item.rounds
                                 },
-                                shape = RoundedCornerShape(18.dp),
+                                shape = PulseShapes.Control,
                                 color = cardBg,
                                 border = if (selected) BorderStroke(1.dp, cs.primary.copy(alpha = 0.5f)) else null,
                                 modifier = Modifier
@@ -276,7 +276,7 @@ fun PomodoroLauncherSheet(
 
                 AnimatedVisibility(visible = customExpanded) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = PulseShapes.Control,
                         color = cs.surfaceContainerHigh,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -379,7 +379,7 @@ fun PomodoroLauncherSheet(
 
             // 4-Round Visual Cycle Summary
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = PulseShapes.Control,
                 color = cs.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -447,7 +447,7 @@ fun PomodoroLauncherSheet(
                     )
                     onDismiss()
                 },
-                shape = RoundedCornerShape(18.dp),
+                shape = PulseShapes.Control,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -478,7 +478,7 @@ private fun CompactStepperTile(
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = PulseShapes.Chip,
         color = cs.surfaceContainerLow,
         modifier = modifier,
     ) {

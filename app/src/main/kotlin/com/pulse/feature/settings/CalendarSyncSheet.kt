@@ -1,5 +1,6 @@
 package com.pulse.feature.settings
 
+import com.pulse.ui.designsystem.PulseShapes
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -93,7 +94,7 @@ fun CalendarSyncSheet(
             }
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = PulseShapes.Control,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -141,7 +142,7 @@ fun CalendarSyncSheet(
                             val checked = cal.id in selectedCalendarIds
                             Surface(
                                 onClick = { onToggleCalendarId(cal.id) },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = PulseShapes.Chip,
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {

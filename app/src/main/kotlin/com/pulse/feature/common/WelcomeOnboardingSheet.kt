@@ -1,5 +1,6 @@
 package com.pulse.feature.common
 
+import com.pulse.ui.designsystem.PulseShapes
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -537,7 +538,7 @@ private fun OnboardingCardRow(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = PulseShapes.Chip,
                 color = cs.secondaryContainer,
                 modifier = Modifier.size(40.dp),
             ) {
