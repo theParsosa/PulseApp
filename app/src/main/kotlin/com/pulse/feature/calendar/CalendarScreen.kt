@@ -1,5 +1,6 @@
 package com.pulse.feature.calendar
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -117,7 +118,7 @@ fun CalendarScreen(
         // Artistic Minimal Tri-Calendar Hero Card
         item(key = "tri-card") {
             Card(
-                shape = RoundedCornerShape(26.dp),
+                shape = PulseShapes.Card,
                 colors = CardDefaults.cardColors(containerColor = cs.primaryContainer),
                 modifier = Modifier.fillMaxWidth(),
             ) {

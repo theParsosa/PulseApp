@@ -1,5 +1,6 @@
 package com.pulse.feature.plan
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
@@ -45,7 +46,7 @@ fun BurnupChart(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = PulseShapes.Hero,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {

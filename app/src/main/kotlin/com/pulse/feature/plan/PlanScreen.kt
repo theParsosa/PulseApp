@@ -1,5 +1,6 @@
 package com.pulse.feature.plan
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -1062,7 +1063,7 @@ private fun KanbanGroupCard(
     onEdit: (ResolvedStudyOccurrence) -> Unit,
 ) {
     Card(
-        shape = RoundedCornerShape(22.dp),
+        shape = PulseShapes.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1112,7 +1113,7 @@ private fun KanbanGroupCard(
 @Composable
 private fun EmptyPlanCard(title: String, body: String) {
     Card(
-        shape = RoundedCornerShape(22.dp),
+        shape = PulseShapes.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {

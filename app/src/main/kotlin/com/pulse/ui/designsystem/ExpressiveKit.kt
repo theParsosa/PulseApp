@@ -110,7 +110,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private val SegmentGap = 2.dp
-private val SegmentOuter = 26.dp
+private val SegmentOuter = 24.dp
 private val SegmentInner = 6.dp
 private val PressedRadius = 22.dp
 private val HoveredRadius = 12.dp

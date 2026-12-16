@@ -1,5 +1,6 @@
 package com.pulse.feature.errors
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -300,7 +301,7 @@ fun ErrorsRoute(
             item(key = "empty") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = PulseShapes.Card,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 ) {
                     Column(

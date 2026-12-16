@@ -1,5 +1,6 @@
 package com.pulse.feature.analytics
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,7 +139,7 @@ fun AnalyticsRoute(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 10.dp),
-                shape = RoundedCornerShape(30.dp),
+                shape = PulseShapes.Hero,
                 colors = CardDefaults.cardColors(containerColor = cs.primaryContainer),
             ) {
                 Box(
@@ -240,7 +241,7 @@ fun AnalyticsRoute(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 10.dp),
-                shape = RoundedCornerShape(24.dp),
+                shape = PulseShapes.Card,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -274,7 +275,7 @@ fun AnalyticsRoute(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 10.dp),
-                shape = RoundedCornerShape(24.dp),
+                shape = PulseShapes.Card,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -433,7 +434,7 @@ private fun FocusRhythmCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = PulseShapes.Hero,
         color = cs.surfaceContainerHigh,
     ) {
         Column(
@@ -569,7 +570,7 @@ private fun ActivityHeatmapCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        shape = PulseShapes.Card,
         color = cs.surfaceContainerLow,
     ) {
         Column(

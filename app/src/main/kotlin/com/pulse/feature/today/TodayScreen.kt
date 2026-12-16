@@ -1,5 +1,6 @@
 package com.pulse.feature.today
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -453,7 +454,7 @@ fun TodayScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = PulseShapes.Card,
                         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
                     ) {
                         Row(
@@ -524,7 +525,7 @@ fun TodayScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp),
-                        shape = RoundedCornerShape(24.dp),
+                        shape = PulseShapes.Card,
                         colors = CardDefaults.cardColors(
                             containerColor = if (allDone) {
                                 MaterialTheme.colorScheme.secondaryContainer
@@ -865,7 +866,7 @@ private fun TodayHeroCard(
         prevFloorComplete = state.isFloorComplete
     }
 
-    val heroShape = RoundedCornerShape(34.dp)
+    val heroShape = PulseShapes.Hero
     val bgColor by animateColorAsState(
         targetValue = when {
             state.examBanner != null -> cs.tertiaryContainer
@@ -1200,7 +1201,7 @@ private fun UpNextCard(
         modifier = Modifier
             .fillMaxWidth()
             .springClick(onClick = onStartFocus),
-        shape = RoundedCornerShape(24.dp),
+        shape = PulseShapes.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Row(

@@ -1,5 +1,6 @@
 package com.pulse.feature.today
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -212,7 +213,7 @@ fun PomodoroLauncherSheet(
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = PulseShapes.Card,
                     color = cs.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth(),
                 ) {

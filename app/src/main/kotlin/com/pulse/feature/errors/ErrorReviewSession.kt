@@ -1,5 +1,6 @@
 package com.pulse.feature.errors
 
+import com.pulse.ui.designsystem.PulseShapes
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -126,7 +127,7 @@ internal fun ErrorReviewSession(
             label = "reviewCard",
         ) { card ->
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = PulseShapes.Hero,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxSize(),
             ) {
