@@ -141,7 +141,7 @@ fun CalendarScreen(
                 ) {
                     AlmanacColumn(
                         label = "میلادی",
-                        value = state.gregorianEn.bidiIsolate(),
+                        value = "\u2066${state.gregorianEn}\u2069",
                         modifier = Modifier.weight(1f),
                     )
                     VerticalDivider(color = cs.outlineVariant)
@@ -381,7 +381,7 @@ private fun AlmanacColumn(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium.tabular,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

@@ -357,7 +357,7 @@ fun JalaliMonthCalendar(
                             }
                             Text(
                                 text = rightBadgeText,
-                                style = MaterialTheme.typography.labelMedium.tabular,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = when {
                                     selectedMarker?.examTitle != null -> cs.tertiary
                                     holidayTitle != null || isFriday -> cs.error
@@ -452,7 +452,7 @@ private fun CalendarDayCell(
             ) {
                 Text(
                     text = dayNumber.toPersianDigits(),
-                    style = MaterialTheme.typography.bodyMedium.tabular.copy(
+                    style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = if (isSelected || isToday || isExam) FontWeight.Bold else FontWeight.Medium,
                     ),
                     color = contentColor,
@@ -460,8 +460,7 @@ private fun CalendarDayCell(
 
                 if (showTriCalendarDigits && hijriDay != null) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
                     ) {
                         Text(
                             text = gregorianDay.toString(),
