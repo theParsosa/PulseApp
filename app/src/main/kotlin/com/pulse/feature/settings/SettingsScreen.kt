@@ -661,8 +661,13 @@ fun SettingsScreen(
                                     )
                                     Column {
                                         Text(
-                                            text = "نسخه فعلی: ${BuildConfig.VERSION_NAME.bidiIsolate()}",
+                                            text = "نسخه فعلی",
                                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                        )
+                                        Text(
+                                            text = "\u2066${BuildConfig.VERSION_NAME}\u2069",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
                                         )
                                         Text(
                                             text = state.updateStatusText ?: "بررسی خودکار از GitHub Releases",
