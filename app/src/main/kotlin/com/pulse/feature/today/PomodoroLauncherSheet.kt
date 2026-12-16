@@ -80,7 +80,7 @@ private val POMODORO_PRESETS = listOf(
         shortBreakMinutes = 5,
         longBreakMinutes = 15,
         rounds = 4,
-        badge = "\u2066\u200E۲۵ / ۵ / ۱۵\u2069",
+        badge = "\u2067۲۵ / ۵ / ۱۵\u2069",
     ),
     PomodoroPresetOption(
         id = "deep",
@@ -89,7 +89,7 @@ private val POMODORO_PRESETS = listOf(
         shortBreakMinutes = 10,
         longBreakMinutes = 20,
         rounds = 4,
-        badge = "\u2066\u200E۵۰ / ۱۰ / ۲۰\u2069",
+        badge = "\u2067۵۰ / ۱۰ / ۲۰\u2069",
     ),
     PomodoroPresetOption(
         id = "sprint",
@@ -98,7 +98,7 @@ private val POMODORO_PRESETS = listOf(
         shortBreakMinutes = 3,
         longBreakMinutes = 10,
         rounds = 4,
-        badge = "\u2066\u200E۱۵ / ۳ / ۱۰\u2069",
+        badge = "\u2067۱۵ / ۳ / ۱۰\u2069",
     ),
 )
 
@@ -427,7 +427,7 @@ fun PomodoroLauncherSheet(
                         }
                     }
                     Text(
-                        text = "${workMinutes.toPersianDigits()} دقیقه تمرکز ← ${shortBreakMinutes.toPersianDigits()} دقیقه استراحت کوتاه ← بعد از دور آخر ${longBreakMinutes.toPersianDigits()} دقیقه استراحت بلند",
+                        text = "${workMinutes.toPersianDigits()}\u00A0دقیقه تمرکز ← ${shortBreakMinutes.toPersianDigits()}\u00A0دقیقه استراحت کوتاه ← بعد از دور آخر ${longBreakMinutes.toPersianDigits()}\u00A0دقیقه استراحت بلند",
                         style = MaterialTheme.typography.bodySmall.tabular,
                         color = cs.onSurfaceVariant,
                     )

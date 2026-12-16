@@ -533,7 +533,7 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.onIntent(SettingsIntent.SetDemoMode(it)) },
                     )
                     SegmentedActionRow(
-                        title = "دستیار هوش مصنوعی (BYOK)",
+                        title = "دستیار هوش مصنوعی \u2066(BYOK)\u2069",
                         subtitle = if (state.hasAiKey) {
                             "${state.aiConfig.provider.labelFa} متصل"
                         } else {

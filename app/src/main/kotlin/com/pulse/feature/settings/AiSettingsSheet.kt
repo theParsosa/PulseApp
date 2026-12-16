@@ -81,7 +81,7 @@ fun AiSettingsSheet(
             ) {
                 Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(
-                    text = "تنظیمات دستیار هوش مصنوعی (BYOK)",
+                    text = "تنظیمات دستیار هوش مصنوعی \u2066(BYOK)\u2069",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )

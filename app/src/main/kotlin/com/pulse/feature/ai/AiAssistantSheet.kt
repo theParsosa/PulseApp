@@ -114,7 +114,7 @@ fun AiAssistantSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(
-                    AiAssistantMode.BYOK_DIRECT to "دستیار مستقیم (BYOK)",
+                    AiAssistantMode.BYOK_DIRECT to "دستیار مستقیم \u2066(BYOK)\u2069",
                     AiAssistantMode.ZERO_KEY_BRIDGE to "بدون کلید (کپی/پیست)",
                 ).forEach { (m, label) ->
                     val selected = state.mode == m
