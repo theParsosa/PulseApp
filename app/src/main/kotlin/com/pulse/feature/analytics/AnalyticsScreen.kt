@@ -246,12 +246,12 @@ fun AnalyticsRoute(
                     Spacer(Modifier.height(6.dp))
                     if (!state.hasUsagePermission) {
                         Text(
-                            "برای مقایسه زمان مطالعه با اپ‌های حواس‌پرت‌کن، دسترسی Usage Access را فعال کن.",
+                            "برای مقایسه زمان مطالعه با اپ‌های حواس‌پرت‌کن، دسترسی ${"Usage Access".bidiIsolate()} را فعال کن.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = { viewModel.onIntent(AnalyticsIntent.RequestUsageAccess) }) {
-                            Text("فعال‌سازی Usage Access")
+                            Text("فعال‌سازی ${"Usage Access".bidiIsolate()}")
                         }
                     } else {
                         StudyVsDistractionBar(
@@ -690,7 +690,7 @@ private fun MetricStat(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall.tabular,
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = cs.primary,
             maxLines = 1,
