@@ -1,5 +1,6 @@
 package com.pulse.feature.settings
 
+import com.pulse.domain.text.bidiIsolate
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
@@ -169,7 +170,7 @@ class SettingsViewModel(
                     ?.bufferedReader()?.use { it.readText() }
                     ?: return@launchGuarded
                 val manifest = repository.importPlanJson(text)
-                emitEffect(SettingsEffect.ShowMessage("برنامه جدید با کد ${manifest.checksum} بارگذاری شد"))
+                emitEffect(SettingsEffect.ShowMessage("برنامه جدید با کد ${manifest.checksum.bidiIsolate()} بارگذاری شد"))
             }
             is SettingsIntent.ExportBackupUri -> launchGuarded {
                 val bm = backupManager ?: return@launchGuarded
@@ -289,7 +290,7 @@ class SettingsViewModel(
                 updateStateFlow.value = updateStateFlow.value.copy(
                     downloading = true,
                     progress = 0f,
-                    statusText = "در حال دانلود نسخه ${upd.versionTag}...",
+                    statusText = "در حال دانلود نسخه ${upd.versionTag.bidiIsolate()}...",
                 )
                 checker.downloadApk(upd.apkDownloadUrl) { p ->
                     updateStateFlow.value = updateStateFlow.value.copy(progress = p)
@@ -328,7 +329,7 @@ class SettingsViewModel(
                     checking = false,
                     available = found,
                     statusText = if (found != null) {
-                        "نسخه جدید ${found.versionTag} در دسترس است"
+                        "نسخه جدید ${found.versionTag.bidiIsolate()} در دسترس است"
                     } else if (!silent) {
                         "شما از آخرین نسخه استفاده می‌کنید"
                     } else {
