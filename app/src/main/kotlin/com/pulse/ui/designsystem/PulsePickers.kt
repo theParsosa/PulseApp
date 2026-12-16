@@ -488,8 +488,10 @@ fun PulseTimePickerDialog(
                 }
 
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
+                    maxItemsInEachRow = 3,
                 ) {
                     listOf(
                         8 to 0,
