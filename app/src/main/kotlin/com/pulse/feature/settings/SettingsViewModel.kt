@@ -155,7 +155,7 @@ class SettingsViewModel(
                     repository.syncNow()
                     emitEffect(SettingsEffect.ShowMessage("اتصال با سرور برقرار شد"))
                 } else {
-                    emitEffect(SettingsEffect.ShowMessage("رمز عبور یا آگروه نادرست است"))
+                    emitEffect(SettingsEffect.ShowMessage("رمز عبور یا آدرس نادرست است"))
                 }
             }
             SettingsIntent.SyncNow -> launchGuarded(

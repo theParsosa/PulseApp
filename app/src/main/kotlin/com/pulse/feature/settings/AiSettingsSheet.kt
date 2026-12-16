@@ -130,7 +130,7 @@ fun AiSettingsSheet(
                 OutlinedTextField(
                     value = customBaseUrl,
                     onValueChange = { customBaseUrl = it },
-                    label = { Text("آگروه پایه (Base URL)") },
+                    label = { Text("آدرس پایه (Base URL)") },
                     placeholder = { Text("https://api.example.com/v1") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

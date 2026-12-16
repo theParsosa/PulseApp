@@ -462,7 +462,7 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = url,
                                 onValueChange = { url = it },
-                                label = { Text("آگروه Worker") },
+                                label = { Text("آدرس Worker") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                                 modifier = Modifier.fillMaxWidth(),
