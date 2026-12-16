@@ -1,12 +1,12 @@
 package com.pulse.feature.today
 
+import androidx.compose.foundation.layout.heightIn
 import com.pulse.ui.designsystem.PulseShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -151,21 +151,13 @@ fun PomodoroLauncherSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
-                    shape = PulseShapes.Control,
-                    color = cs.primaryContainer,
-                    contentColor = cs.onPrimaryContainer,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Timer,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Timer,
+                    contentDescription = null,
+                    tint = cs.primary,
+                    modifier = Modifier.size(28.dp),
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "تایمر پومودورو",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -197,8 +189,8 @@ fun PomodoroLauncherSheet(
                             customExpanded = !customExpanded
                             if (customExpanded) selectedPresetIndex = -1
                         },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Tune,
@@ -214,7 +206,8 @@ fun PomodoroLauncherSheet(
                 }
                 Surface(
                     shape = PulseShapes.Card,
-                    color = cs.surfaceContainerHigh,
+                    color = cs.surfaceContainerLow,
+                    border = BorderStroke(1.dp, cs.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -277,7 +270,8 @@ fun PomodoroLauncherSheet(
                 AnimatedVisibility(visible = customExpanded) {
                     Surface(
                         shape = PulseShapes.Control,
-                        color = cs.surfaceContainerHigh,
+                        color = cs.surfaceContainerLow,
+                        border = BorderStroke(1.dp, cs.outlineVariant),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 4.dp),
@@ -380,7 +374,8 @@ fun PomodoroLauncherSheet(
             // 4-Round Visual Cycle Summary
             Surface(
                 shape = PulseShapes.Control,
-                color = cs.surfaceContainerHigh,
+                color = cs.surfaceContainerLow,
+                border = BorderStroke(1.dp, cs.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -396,12 +391,16 @@ fun PomodoroLauncherSheet(
                             text = "ساختار ${roundsCount.toPersianDigits()} دور متوالی",
                             style = MaterialTheme.typography.labelLarge,
                             color = cs.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                         val totalWork = workMinutes * roundsCount
                         Text(
                             text = "${totalWork.toPersianDigits()} دقیقه مطالعه خالص",
                             style = MaterialTheme.typography.labelMedium.tabular,
                             color = cs.primary,
+                            maxLines = 1,
                         )
                     }
                     Row(
@@ -412,7 +411,7 @@ fun PomodoroLauncherSheet(
                         repeat(roundsCount) { idx ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = cs.primary.copy(alpha = 0.85f),
+                                color = cs.primary,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(8.dp),
@@ -479,7 +478,7 @@ private fun CompactStepperTile(
     val view = LocalView.current
     Surface(
         shape = PulseShapes.Chip,
-        color = cs.surfaceContainerLow,
+        color = cs.surfaceContainer,
         modifier = modifier,
     ) {
         Column(
@@ -507,9 +506,9 @@ private fun CompactStepperTile(
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = cs.surfaceContainerHigh,
                     ),
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(36.dp),
                 ) {
-                    Icon(Icons.Rounded.Remove, contentDescription = "کاهش", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Remove, contentDescription = "کاهش", modifier = Modifier.size(18.dp))
                 }
                 Text(
                     text = valueText,
@@ -525,9 +524,9 @@ private fun CompactStepperTile(
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = cs.surfaceContainerHigh,
                     ),
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(36.dp),
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "افزایش", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Add, contentDescription = "افزایش", modifier = Modifier.size(18.dp))
                 }
             }
         }
