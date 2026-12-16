@@ -912,7 +912,7 @@ private fun InboxTriageCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(onClick = onToggleDone, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onToggleDone, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = if (occurrence.done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                         contentDescription = null,
@@ -995,7 +995,7 @@ private fun PlanOccurrenceRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            IconButton(onClick = onToggleDone, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onToggleDone, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = if (occurrence.done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                     contentDescription = null,
