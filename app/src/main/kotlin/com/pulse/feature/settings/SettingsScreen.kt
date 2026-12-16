@@ -432,7 +432,7 @@ fun SettingsScreen(
                                     )
                                     Text(
                                         text = if (state.isLoggedIn) {
-                                            "متصل · نسخه داده Rev ${state.settings.lastSyncRev.toPersianDigits()}"
+                                            "متصل · نسخه داده ${state.settings.lastSyncRev.toPersianDigits()}"
                                         } else {
                                             "برای پشتیبان‌گیری خودکار وارد شوید"
                                         },
@@ -502,7 +502,7 @@ fun SettingsScreen(
                                     ) {
                                         Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("سینک الان")
+                                        Text("همگام‌سازی")
                                     }
                                 }
                             }
@@ -580,7 +580,7 @@ fun SettingsScreen(
 
             if (state.isPersonalEdition) {
                 item(key = "manifest") {
-                    SegmentedGroup(title = "برنامه درسی (PlanManifest)") {
+                    SegmentedGroup(title = "برنامه مطالعه (PlanManifest)") {
                         SegmentedActionRow(
                             title = "نسخه ${state.planVersion.toPersianDigits()}",
                             subtitle = "کد یکتا: ${state.planChecksum.bidiIsolate()}",
@@ -661,7 +661,7 @@ fun SettingsScreen(
                                     )
                                     Column {
                                         Text(
-                                            text = "نسخه فعلی: ${BuildConfig.VERSION_NAME}",
+                                            text = "نسخه فعلی: ${BuildConfig.VERSION_NAME.bidiIsolate()}",
                                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                                         )
                                         Text(
@@ -690,7 +690,7 @@ fun SettingsScreen(
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Text(
-                                            text = "نسخه جدید ${upd.versionTag} آماده دانلود است",
+                                            text = "نسخه جدید ${upd.versionTag.bidiIsolate()} آماده دانلود است",
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = cs.onPrimaryContainer,

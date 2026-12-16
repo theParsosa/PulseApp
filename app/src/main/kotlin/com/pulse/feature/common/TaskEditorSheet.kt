@@ -203,7 +203,7 @@ fun TaskEditorSheet(
                         Text(
                             text = if (isEditing) "عنوان وظیفه..." else "کار جدید... مثلاً خوندن شیمی فردا ساعت ۷ صبح",
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     inner()
@@ -254,7 +254,7 @@ fun TaskEditorSheet(
                         Text(
                             text = "توضیح کوتاه (اختیاری)",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     inner()
