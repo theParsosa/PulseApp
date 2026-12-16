@@ -228,7 +228,7 @@ fun PulseTimePickerDialog(
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         text = hour12Display.toString().padStart(2, '0').toPersianDigits(),
-                                        style = MaterialTheme.typography.displaySmall.tabular,
+                                        style = MaterialTheme.typography.displaySmall,
                                         color = if (dialMode == ClockDialMode.HOUR) cs.onPrimaryContainer else cs.onSurface,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -257,7 +257,7 @@ fun PulseTimePickerDialog(
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         text = minute.toString().padStart(2, '0').toPersianDigits(),
-                                        style = MaterialTheme.typography.displaySmall.tabular,
+                                        style = MaterialTheme.typography.displaySmall,
                                         color = if (dialMode == ClockDialMode.MINUTE) cs.onPrimaryContainer else cs.onSurface,
                                         fontWeight = FontWeight.Bold,
                                     )
