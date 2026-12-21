@@ -1,5 +1,8 @@
 package com.pulse.feature.calendar
 
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.HorizontalDivider
@@ -81,6 +84,36 @@ fun CalendarScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     var showAddTask by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Warm seamless ambient backdrop matching Today's atmosphere
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val primaryGlow = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to cs.primaryContainer.copy(alpha = 0.48f),
+                            0.5f to cs.primaryContainer.copy(alpha = 0.14f),
+                            1.0f to cs.primaryContainer.copy(alpha = 0f),
+                        ),
+                        center = Offset(size.width * 0.8f, size.height * 0.08f),
+                        radius = maxOf(size.width, size.height) * 0.82f,
+                    )
+                    val secondaryGlow = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to cs.tertiaryContainer.copy(alpha = 0.28f),
+                            0.6f to cs.tertiaryContainer.copy(alpha = 0.06f),
+                            1.0f to cs.tertiaryContainer.copy(alpha = 0f),
+                        ),
+                        center = Offset(size.width * 0.12f, size.height * 0.62f),
+                        radius = maxOf(size.width, size.height) * 0.72f,
+                    )
+                    onDrawBehind {
+                        drawRect(primaryGlow)
+                        drawRect(secondaryGlow)
+                    }
+                },
+        )
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -125,41 +158,47 @@ fun CalendarScreen(
             }
         }
 
-        // Editorial tri-calendar masthead (almanac style, no card chrome)
+        // Warm editorial tri-calendar masthead
         item(key = "tri-card") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            Surface(
+                shape = PulseShapes.Hero,
+                color = cs.surfaceContainerLow.copy(alpha = 0.74f),
+                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = state.jalaliLong,
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.primary,
-                )
-                HorizontalDivider(color = cs.outlineVariant)
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    AlmanacColumn(
-                        label = "میلادی",
-                        value = "\u2066${state.gregorianEn}\u2069",
-                        isLatin = true,
-                        modifier = Modifier.weight(1f),
+                    Text(
+                        text = state.jalaliLong,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.primary,
                     )
-                    VerticalDivider(color = cs.outlineVariant)
-                    AlmanacColumn(
-                        label = "قمری",
-                        value = state.hijriLong,
-                        modifier = Modifier.weight(1f),
-                    )
+                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.6f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        AlmanacColumn(
+                            label = "میلادی",
+                            value = "\u2066${state.gregorianEn}\u2069",
+                            isLatin = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        VerticalDivider(color = cs.outlineVariant.copy(alpha = 0.6f))
+                        AlmanacColumn(
+                            label = "قمری",
+                            value = state.hijriLong,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
-                HorizontalDivider(color = cs.outlineVariant)
             }
         }
 
@@ -387,6 +426,7 @@ fun CalendarScreen(
                 }
             }
         }
+    }
     }
 
     if (showAddTask) {
