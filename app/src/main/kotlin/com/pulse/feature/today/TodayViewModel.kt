@@ -13,6 +13,7 @@ import com.pulse.data.sync.PulseRepository
 import com.pulse.data.sync.SyncStatus
 import com.pulse.domain.date.IranianHolidays
 import com.pulse.domain.date.JalaliCalendar
+import com.pulse.domain.engine.NextActionSelector
 import com.pulse.domain.engine.RecurrenceEngine
 import com.pulse.domain.engine.ResolvedStudyOccurrence
 import com.pulse.domain.engine.UniversalPlanEngine
@@ -62,6 +63,7 @@ class TodayViewModel(
 
     private val floorShield = MutableStateFlow(false)
     private val showCompleted = MutableStateFlow(false)
+    private val nextActionCycleIndex = MutableStateFlow(0)
     private val selectedDate = MutableStateFlow(LocalDate.now())
     private val todayFlow = MutableStateFlow(LocalDate.now())
     private var lastFloorComplete = false
@@ -108,8 +110,9 @@ class TodayViewModel(
             repository.syncStatus,
             settingsFlow,
             calChangesFlow,
-        ) { todayDate, sync, settings, _ ->
-            EnvInputs(todayDate, sync, settings)
+            nextActionCycleIndex,
+        ) { todayDate, sync, settings, _, cycleIdx ->
+            EnvInputs(todayDate, sync, settings, cycleIdx)
         }
 
         combine(baseFlow, metaFlow, envFlow) { base, meta, env ->
@@ -157,7 +160,19 @@ class TodayViewModel(
             snapshot.scheduledItems
         }
 
-        val upNext = visibleOccurrences.firstOrNull { !it.done }
+        val rankedNext = NextActionSelector.rankedCandidates(
+            candidates = visibleOccurrences,
+            selectedDate = date,
+            today = todayDate,
+            nowTime = java.time.LocalTime.now(),
+        )
+        val upNext = NextActionSelector.select(
+            candidates = visibleOccurrences,
+            selectedDate = date,
+            today = todayDate,
+            nowTime = java.time.LocalTime.now(),
+            cycleIndex = env.nextActionCycleIndex,
+        )
         val overdue = if (date == todayDate) snapshot.overdueItems else emptyList()
 
         val goalForDay = base.goals.firstOrNull { it.targetDate == dateIso }?.title
@@ -269,6 +284,7 @@ class TodayViewModel(
             showCompleted = meta.showDone,
             occurrences = visibleOccurrences,
             upNextOccurrence = upNext,
+            upNextCandidateCount = rankedNext.size,
             overdueOccurrences = overdue,
             inboxCount = snapshot.inboxCount,
             subjects = localizedSubjects.filter { !it.isArchived },
@@ -298,11 +314,24 @@ class TodayViewModel(
 
     override fun onIntent(intent: TodayIntent) {
         when (intent) {
-            is TodayIntent.ShiftDay -> selectedDate.value = selectedDate.value.plusDays(intent.deltaDays)
-            TodayIntent.JumpToToday -> selectedDate.value = todayFlow.value
-            is TodayIntent.SelectDate -> selectedDate.value = intent.date
-            TodayIntent.ToggleFloorShield -> floorShield.value = !floorShield.value
+            is TodayIntent.ShiftDay -> {
+                selectedDate.value = selectedDate.value.plusDays(intent.deltaDays)
+                nextActionCycleIndex.value = 0
+            }
+            TodayIntent.JumpToToday -> {
+                selectedDate.value = todayFlow.value
+                nextActionCycleIndex.value = 0
+            }
+            is TodayIntent.SelectDate -> {
+                selectedDate.value = intent.date
+                nextActionCycleIndex.value = 0
+            }
+            TodayIntent.ToggleFloorShield -> {
+                floorShield.value = !floorShield.value
+                nextActionCycleIndex.value = 0
+            }
             TodayIntent.ToggleShowCompleted -> showCompleted.value = !showCompleted.value
+            TodayIntent.CycleNextAction -> nextActionCycleIndex.value += 1
             is TodayIntent.ToggleItem -> launchGuarded(
                 onError = { launchGuarded { emitEffect(TodayEffect.ShowError(it)) } }
             ) {
@@ -491,6 +520,7 @@ class TodayViewModel(
         val todayDate: LocalDate,
         val sync: SyncStatus,
         val settings: PulseSettings,
+        val nextActionCycleIndex: Int = 0,
     )
 }
 

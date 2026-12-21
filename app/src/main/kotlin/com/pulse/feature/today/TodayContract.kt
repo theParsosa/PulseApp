@@ -32,6 +32,7 @@ data class TodayUiState(
     val showCompleted: Boolean = false,
     val occurrences: List<ResolvedStudyOccurrence> = emptyList(),
     val upNextOccurrence: ResolvedStudyOccurrence? = null,
+    val upNextCandidateCount: Int = 0,
     val overdueOccurrences: List<ResolvedStudyOccurrence> = emptyList(),
     val inboxCount: Int = 0,
     val subjects: List<Subject> = emptyList(),
@@ -70,6 +71,7 @@ sealed interface TodayIntent {
     data class SelectDate(val date: LocalDate) : TodayIntent
     data object ToggleFloorShield : TodayIntent
     data object ToggleShowCompleted : TodayIntent
+    data object CycleNextAction : TodayIntent
     data class ToggleItem(
         val itemId: String,
         val occurrenceKey: String,

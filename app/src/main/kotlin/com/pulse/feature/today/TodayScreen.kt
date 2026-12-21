@@ -79,6 +79,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -498,6 +499,8 @@ fun TodayScreen(
                     Box(modifier = Modifier.padding(bottom = 10.dp)) {
                         UpNextCard(
                             occurrence = nextOcc,
+                            canCycle = state.upNextCandidateCount > 1,
+                            onCycle = { onIntent(TodayIntent.CycleNextAction) },
                             onStartFocus = {
                                 focusOrigin = FOCUS_FROM_UPNEXT
                                 onIntent(TodayIntent.StartFocus(nextOcc))
@@ -1214,6 +1217,8 @@ private fun TodayHeroCard(
 @Composable
 private fun UpNextCard(
     occurrence: ResolvedStudyOccurrence,
+    canCycle: Boolean,
+    onCycle: () -> Unit,
     onStartFocus: () -> Unit,
     playModifier: Modifier = Modifier,
 ) {
@@ -1225,14 +1230,13 @@ private fun UpNextCard(
         color = Color.Transparent,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column {
                 Text(
-                    text = "قدم بعدی پیشنهادی",
+                    text = "قدم بعدی",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -1249,10 +1253,27 @@ private fun UpNextCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Button(onClick = onStartFocus, modifier = playModifier) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text("شروع")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (canCycle) {
+                    TextButton(
+                        onClick = onCycle,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("عوض کن")
+                    }
+                }
+                Button(
+                    onClick = onStartFocus,
+                    modifier = playModifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("شروع تمرکز")
+                }
             }
         }
     }
