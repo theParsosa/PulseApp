@@ -16,6 +16,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.pulse.MainActivity
 import com.pulse.R
+import com.pulse.data.preferences.PulsePreferences
 import com.pulse.data.sync.PulseRepository
 import com.pulse.domain.text.toPersianDigits
 import kotlinx.coroutines.flow.first
@@ -30,6 +31,7 @@ class ReminderWorker(
 ) : CoroutineWorker(appContext, params), KoinComponent {
 
     private val repository: PulseRepository by inject()
+    private val prefs: PulsePreferences by inject()
 
     override suspend fun doWork(): Result {
         val granted = ContextCompat.checkSelfPermission(
@@ -37,6 +39,9 @@ class ReminderWorker(
             Manifest.permission.POST_NOTIFICATIONS,
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) return Result.success()
+
+        // Respect optional Review Box toggle so disabled features never send reminders.
+        if (!prefs.settings.first().reviewBoxEnabled) return Result.success()
 
         val todayIso = LocalDate.now().toString()
         val dueCount = repository.activeErrorCards.first().count { it.dueDate <= todayIso }
