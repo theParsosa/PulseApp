@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Flag
@@ -214,31 +215,135 @@ fun TaskEditorSheet(
                 },
             )
 
-            // Live smart NLP extraction preview pill
+            // Live smart NLP extraction preview with removable chips
             AnimatedVisibility(visible = liveParsed != null && liveParsed.hasAnyExtraction) {
                 liveParsed?.let { parsed ->
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            shape = PulseShapes.Chip,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "تشخیص خودکار: ${parsed.cleanTitle.bidiIsolate()}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "عنوان: ${parsed.cleanTitle.bidiIsolate()}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (parsed.scheduledDate != null && !manualDate) {
+                                val dateLabel = runCatching {
+                                    JalaliCalendar.formatShort(parsed.scheduledDate!!)
+                                }.getOrDefault(parsed.scheduledDate.toString())
+                                FilterChip(
+                                    selected = true,
+                                    onClick = {
+                                        manualDate = true
+                                        scheduledDate = defaultDate
+                                    },
+                                    label = { Text(dateLabel, maxLines = 1) },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = "حذف تاریخ پیشنهادی",
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    },
+                                )
+                            }
+                            if (parsed.scheduledTime != null && !manualTime) {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = {
+                                        manualTime = true
+                                        scheduledTime = null
+                                    },
+                                    label = { Text(parsed.scheduledTime!!.toPersianDigits(), maxLines = 1) },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = "حذف ساعت پیشنهادی",
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    },
+                                )
+                            }
+                            if (parsed.estimatedMinutes != null && !manualMinutes) {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = {
+                                        manualMinutes = true
+                                        estimatedMinutes = 25
+                                    },
+                                    label = { Text(parsed.estimatedMinutes!!.toPersianDurationCompact(), maxLines = 1) },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = "حذف مدت پیشنهادی",
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    },
+                                )
+                            }
+                            if (parsed.priority != null && !manualPriority) {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = {
+                                        manualPriority = true
+                                        priority = TaskPriority.NORMAL
+                                    },
+                                    label = { Text(parsed.priority!!.labelFa, maxLines = 1) },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = "حذف اولویت پیشنهادی",
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    },
+                                )
+                            }
+                            if (parsed.recurrence != null && !manualRecurrence) {
+                                val recLabel = when (parsed.recurrence!!.type) {
+                                    RecurrenceType.DAILY -> "هر روز"
+                                    RecurrenceType.WEEKDAYS -> "روزهای کاری"
+                                    RecurrenceType.SPECIFIC_DAYS -> "روزهای انتخابی"
+                                    RecurrenceType.WEEKLY -> "هر هفته"
+                                    RecurrenceType.MONTHLY -> "هر ماه"
+                                    RecurrenceType.INTERVAL_DAYS -> "تکرار دوره‌ای"
+                                    RecurrenceType.NONE -> ""
+                                }
+                                FilterChip(
+                                    selected = true,
+                                    onClick = {
+                                        manualRecurrence = true
+                                        recurrenceType = RecurrenceType.NONE
+                                    },
+                                    label = { Text(recLabel, maxLines = 1) },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            contentDescription = "حذف تکرار پیشنهادی",
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
                 }
