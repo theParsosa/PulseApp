@@ -532,10 +532,13 @@ fun TaskEditorSheet(
                     }
                 }
 
+                var hasSubmitted by remember { mutableStateOf(false) }
                 Surface(
                     onClick = {
+                        if (hasSubmitted) return@Surface
                         val finalTitle = (liveParsed?.cleanTitle ?: title).trim()
                         if (finalTitle.isEmpty()) return@Surface
+                        hasSubmitted = true
                         val now = System.currentTimeMillis()
                         onSave(
                             buildItemFromForm(
@@ -562,7 +565,7 @@ fun TaskEditorSheet(
                         )
                         onDismiss()
                     },
-                    enabled = title.trim().isNotEmpty(),
+                    enabled = title.trim().isNotEmpty() && !hasSubmitted,
                     shape = CircleShape,
                     color = if (title.trim().isNotEmpty()) {
                         MaterialTheme.colorScheme.primary
