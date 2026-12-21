@@ -65,6 +65,7 @@ data class RecurrenceRule(
     val type: RecurrenceType = RecurrenceType.NONE,
     val daysOfWeek: Set<Int> = emptySet(),
     val intervalDays: Int = 1,
+    val intervalHours: Int? = null,
     val dayOfMonth: Int? = null,
     val endDate: String? = null,
     val skippedDates: Set<String> = emptySet(),

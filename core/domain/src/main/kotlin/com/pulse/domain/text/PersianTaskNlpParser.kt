@@ -105,9 +105,9 @@ object PersianTaskNlpParser {
 
         val state = ParseState(working = normalizeInput(trimmed), today = today)
 
+        extractRecurrence(state)
         extractDuration(state)
         extractTime(state)
-        extractRecurrence(state)
         extractDate(state)
         extractFuzzyTimeOfDay(state)
         extractPriority(state)
@@ -143,7 +143,9 @@ object PersianTaskNlpParser {
         val hourPlusMinRx = Regex(
             """(?<!\S)($NUMBER_WORDS_PATTERN)\s*ساعت\s*(?:و|،)?\s*($NUMBER_WORDS_PATTERN|نیم|ربع)\s*(?:دقیقه|مین)?(?!\S)""",
         )
-        hourPlusMinRx.find(s.working)?.let { m ->
+        hourPlusMinRx.findAll(s.working).firstOrNull { m ->
+            !Regex("""(?:^|\s)هر\s+$""").containsMatchIn(s.working.substring(0, m.range.first))
+        }?.let { m ->
             val h = parsePersianNumber(m.groupValues[1]) ?: 1
             val extraToken = m.groupValues[2].trim()
             val extraMin = when (extraToken) {
@@ -178,9 +180,11 @@ object PersianTaskNlpParser {
             }
         }
 
-        // 1c. "X ساعت" / "2h" / "1.5h"
+        // 1c. "X ساعت" / "2h" / "1.5h" (skip when preceded by "هر" so "هر ۶ ساعت" is parsed as recurrence)
         val hoursRx = Regex("""(?<!\S)($NUMBER_WORDS_PATTERN)\s*ساعت(?!\S)""")
-        hoursRx.find(s.working)?.let { m ->
+        hoursRx.findAll(s.working).firstOrNull { m ->
+            !Regex("""(?:^|\s)هر\s+$""").containsMatchIn(s.working.substring(0, m.range.first))
+        }?.let { m ->
             val h = parsePersianNumber(m.groupValues[1]) ?: 1
             s.minutes = (h * 60).coerceIn(5, 360)
             s.working = s.working.replaceRange(m.range, " ")
@@ -316,12 +320,21 @@ object PersianTaskNlpParser {
             }
         }
 
-        // 3b. Interval patterns: "یک روز در میان", "هر ۲ هفته", "هر ۳ روز"
+        // 3b. Interval patterns: "هر ۶ ساعت", "یک روز در میان", "هر ۲ هفته", "هر ۳ روز"
+        val everyNHoursRx = Regex("""(?<!\S)هر\s*($NUMBER_WORDS_PATTERN)\s*ساعت(?:\s*(?:یک|یه)\s*بار)?(?!\S)""")
         val everyOtherDayRx = Regex("""(?<!\S)(?:یک|یه)\s*روز\s*در\s*(?:میان|میون)(?!\S)""")
         val everyNWeeksRx = Regex("""(?<!\S)(?:هر\s*($NUMBER_WORDS_PATTERN)\s*هفته(?:\s*(?:یک|یه)\s*بار)?|($NUMBER_WORDS_PATTERN)\s*هفته\s*(?:یک|یه)\s*بار)(?!\S)""")
         val everyNDaysRx = Regex("""(?<!\S)هر\s*($NUMBER_WORDS_PATTERN)\s*روز(?:\s*(?:یک|یه)\s*بار)?(?!\S)""")
 
         when {
+            everyNHoursRx.containsMatchIn(s.working) -> {
+                val m = everyNHoursRx.find(s.working)!!
+                val h = (parsePersianNumber(m.groupValues[1]) ?: 4).coerceIn(1, 24)
+                s.recurrence = RecurrenceRule(type = RecurrenceType.DAILY, intervalHours = h)
+                if (s.date == null) s.date = s.today
+                s.working = s.working.replaceRange(m.range, " ")
+                return
+            }
             everyOtherDayRx.containsMatchIn(s.working) -> {
                 s.recurrence = RecurrenceRule(type = RecurrenceType.INTERVAL_DAYS, intervalDays = 2)
                 if (s.date == null) s.date = s.today
@@ -628,10 +641,16 @@ object PersianTaskNlpParser {
     }
 
     private fun extractWeekdaysFromChunk(chunk: String): Set<Int> {
+        // Match longer prefixed names first and erase matched spans so bare "شنبه"
+        // never matches as a substring inside "یکشنبه" .. "پنجشنبه".
         val out = linkedSetOf<Int>()
-        for ((dow, pattern) in WEEKDAY_SPECS) {
-            if (Regex("""(?:$pattern)""").containsMatchIn(chunk)) {
+        var remaining = chunk
+        val orderedSpecs = WEEKDAY_SPECS.sortedByDescending { it.second.length }
+        for ((dow, pattern) in orderedSpecs) {
+            val rx = Regex("""(?<![\p{L}\u200c])(?:$pattern)(?![\p{L}])""")
+            if (rx.containsMatchIn(remaining)) {
                 out.add(dow.value)
+                remaining = rx.replace(remaining, " ")
             }
         }
         return out

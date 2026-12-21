@@ -165,4 +165,33 @@ class PersianTaskNlpParserTest {
         assertEquals(today.plusDays(1), arabicDigits.scheduledDate)
         assertEquals("15:30", arabicDigits.scheduledTime)
     }
+
+    @Test
+    fun `parses sunday and tuesday without accidentally adding saturday`() {
+        val parsed = PersianTaskNlpParser.parse("خوردن موز هر یکشنبه و سه شنبه", today)
+        assertEquals("خوردن موز", parsed.cleanTitle)
+        assertEquals(RecurrenceType.SPECIFIC_DAYS, parsed.recurrence?.type)
+        assertEquals(
+            setOf(DayOfWeek.SUNDAY.value, DayOfWeek.TUESDAY.value),
+            parsed.recurrence?.daysOfWeek,
+        )
+
+        val wedThu = PersianTaskNlpParser.parse("ورزش هر چهارشنبه و پنجشنبه", today)
+        assertEquals(
+            setOf(DayOfWeek.WEDNESDAY.value, DayOfWeek.THURSDAY.value),
+            wedThu.recurrence?.daysOfWeek,
+        )
+    }
+
+    @Test
+    fun `parses hourly interval recurrence like every 6 hours`() {
+        val p1 = PersianTaskNlpParser.parse("خوردن قرص هر ۶ ساعت", today)
+        assertEquals("خوردن قرص", p1.cleanTitle)
+        assertEquals(RecurrenceType.DAILY, p1.recurrence?.type)
+        assertEquals(6, p1.recurrence?.intervalHours)
+
+        val p2 = PersianTaskNlpParser.parse("نوشیدن آب هر 2 ساعت یک بار", today)
+        assertEquals("نوشیدن آب", p2.cleanTitle)
+        assertEquals(2, p2.recurrence?.intervalHours)
+    }
 }
