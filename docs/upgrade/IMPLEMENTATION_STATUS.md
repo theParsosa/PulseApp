@@ -335,3 +335,29 @@ Status: COMPLETE
 - `core/domain/src/main/kotlin/com/pulse/domain/engine/SmartBacklogPlanner.kt`
 - `core/domain/src/test/kotlin/com/pulse/domain/engine/SmartBacklogPlannerTest.kt`
 - `app/src/main/kotlin/com/pulse/feature/today/BacklogRecoverySheet.kt`
+
+---
+
+## P1-02 (Partial) — Task Capture Double-Tap Guard
+
+Status: IN_PROGRESS
+
+### Changes
+- Added `hasSubmitted` guard and disabled save button during submission in `TaskEditorSheet` to prevent duplicate task creation on rapid double-taps.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/feature/common/TaskEditorSheet.kt`
+
+---
+
+## P1-04 (Partial) — Plan Batch Scheduling Intents
+
+Status: IN_PROGRESS
+
+### Changes
+- Added `PlanIntent.MoveItems` and `PlanIntent.UndoBatchMove` in `PlanViewModel` with single grouped feedback message.
+- Saved permanent execution checklist in `docs/upgrade/WORKER_UPGRADE_SPEC_CHECKLIST.md`.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/feature/plan/PlanViewModel.kt`
+- `docs/upgrade/WORKER_UPGRADE_SPEC_CHECKLIST.md` (new)
