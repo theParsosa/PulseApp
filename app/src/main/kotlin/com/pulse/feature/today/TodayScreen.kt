@@ -1011,17 +1011,28 @@ private fun TodayHeroCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         RollingCounter(
-                            text = "${state.completedMinutes.toPersianDuration()} از ${state.totalMinutes.toPersianDuration()}",
-                            style = MaterialTheme.typography.headlineSmall,
+                            text = state.completedMinutes.toPersianDuration(),
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            ).tabular,
                             color = contentColor,
+                        )
+                        Text(
+                            text = "از ${state.totalMinutes.toPersianDuration()}",
+                            style = MaterialTheme.typography.bodyLarge.tabular,
+                            color = contentColor.copy(alpha = 0.68f),
                         )
                         state.nextExamCountdown?.let { cd ->
                             Text(
                                 text = cd.bidiIsolate(),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = contentColor.copy(alpha = 0.8f),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = contentColor.copy(alpha = 0.78f),
+                                modifier = Modifier.padding(top = 4.dp),
                             )
                         }
                     }
@@ -1277,52 +1288,16 @@ private fun UpNextCard(
         color = Color.Transparent,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawWithCache {
-                    val stepInk = footstepColor.copy(alpha = 0.085f)
-                    onDrawBehind {
-                        val w = size.width
-                        val h = size.height
-                        val steps = listOf(
-                            Triple(w * 0.14f, h * 0.72f, -18f),
-                            Triple(w * 0.25f, h * 0.48f, -10f),
-                            Triple(w * 0.37f, h * 0.62f, -20f),
-                            Triple(w * 0.49f, h * 0.36f, -12f),
-                        )
-                        steps.forEachIndexed { idx, (cx, cy, angle) ->
-                            val isLeft = idx % 2 == 0
-                            val mirror = if (isLeft) -1f else 1f
-                            drawContext.canvas.save()
-                            drawContext.canvas.translate(cx, cy)
-                            drawContext.canvas.rotate(angle)
-                            // Sole (forefoot + heel)
-                            drawOval(
-                                color = stepInk,
-                                topLeft = Offset(-7.dp.toPx(), -11.dp.toPx()),
-                                size = androidx.compose.ui.geometry.Size(14.dp.toPx(), 13.dp.toPx()),
-                            )
-                            drawOval(
-                                color = stepInk,
-                                topLeft = Offset(-5.dp.toPx(), 3.dp.toPx()),
-                                size = androidx.compose.ui.geometry.Size(10.dp.toPx(), 9.dp.toPx()),
-                            )
-                            // Subtle toe dots
-                            val toeOffsets = listOf(-4.5f, 0f, 4.2f)
-                            toeOffsets.forEachIndexed { tIdx, tx ->
-                                val r = (2.2f - tIdx * 0.35f).dp.toPx()
-                                drawCircle(
-                                    color = stepInk,
-                                    radius = r,
-                                    center = Offset((tx * mirror).dp.toPx(), (-13.5f + tIdx * 0.7f).dp.toPx()),
-                                )
-                            }
-                            drawContext.canvas.restore()
-                        }
-                    }
-                },
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(com.pulse.R.drawable.ic_walking_feet),
+                contentDescription = null,
+                tint = footstepColor.copy(alpha = 0.11f),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 12.dp)
+                    .size(width = 112.dp, height = 84.dp),
+            )
             Column(
                 modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1524,6 +1499,9 @@ private fun TaskRowCard(
     } else {
         priorityColor
     }
+    val barColor = if (completed) tierColor.copy(alpha = 0.38f) else tierColor
+    val topStartR = if (index == 0) 24.dp else 6.dp
+    val bottomStartR = if (index == totalCount - 1) 24.dp else 6.dp
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -1549,39 +1527,43 @@ private fun TaskRowCard(
             MaterialTheme.colorScheme.surfaceContainer
         },
     ) {
-        val barColor = if (completed) tierColor.copy(alpha = 0.38f) else tierColor
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // Curved vertical accent bar hugging the start edge and matching the row corner radius
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 0.dp)
-                    .width(5.dp)
-                    .matchParentSize()
-                    .drawWithCache {
-                        onDrawBehind {
-                            val strokeW = size.width
-                            val cornerInset = if (index == 0 || index == totalCount - 1) 14.dp.toPx() else 5.dp.toPx()
-                            val path = androidx.compose.ui.graphics.Path().apply {
-                                moveTo(strokeW * 0.5f, cornerInset)
-                                quadraticTo(
-                                    strokeW * 0.15f,
-                                    size.height * 0.5f,
-                                    strokeW * 0.5f,
-                                    size.height - cornerInset,
-                                )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawWithCache {
+                    onDrawWithContent {
+                        drawContent()
+                        val sw = 4.dp.toPx()
+                        val inset = sw * 0.5f
+                        val isRtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+                        val rt = topStartR.toPx().coerceAtMost(size.height * 0.45f)
+                        val rb = bottomStartR.toPx().coerceAtMost(size.height * 0.45f)
+                        val path = androidx.compose.ui.graphics.Path().apply {
+                            if (isRtl) {
+                                // Hug exact top-right -> right edge -> bottom-right corner arc
+                                moveTo(size.width - rt, inset)
+                                quadraticTo(size.width - inset, inset, size.width - inset, rt)
+                                lineTo(size.width - inset, size.height - rb)
+                                quadraticTo(size.width - inset, size.height - inset, size.width - rb, size.height - inset)
+                            } else {
+                                // Hug exact top-left -> left edge -> bottom-left corner arc
+                                moveTo(rt, inset)
+                                quadraticTo(inset, inset, inset, rt)
+                                lineTo(inset, size.height - rb)
+                                quadraticTo(inset, size.height - inset, rb, size.height - inset)
                             }
-                            drawPath(
-                                path = path,
-                                color = barColor,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                    width = strokeW * 0.85f,
-                                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                                ),
-                            )
                         }
-                    },
-            )
+                        drawPath(
+                            path = path,
+                            color = barColor,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                width = sw,
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            ),
+                        )
+                    }
+                },
+        ) {
             Row(
                 modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
