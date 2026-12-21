@@ -15,6 +15,8 @@ import com.pulse.domain.date.OccasionCategory
 import com.pulse.domain.engine.ResolvedStudyOccurrence
 import com.pulse.domain.engine.UniversalPlanEngine
 import com.pulse.domain.model.ExternalCalendarEvent
+import com.pulse.domain.model.StudyItem
+import com.pulse.domain.model.Subject
 import com.pulse.ui.designsystem.CalendarDayUiMarker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -40,6 +42,7 @@ data class CalendarUiState(
     val externalEvents: List<ExternalCalendarEvent> = emptyList(),
     val markersByDate: Map<String, CalendarDayUiMarker> = emptyMap(),
     val eventDates: Set<String> = emptySet(),
+    val subjects: List<Subject> = emptyList(),
 )
 
 sealed interface CalendarIntent {
@@ -47,6 +50,7 @@ sealed interface CalendarIntent {
     data object JumpToToday : CalendarIntent
     data class ToggleCategory(val category: OccasionCategory) : CalendarIntent
     data class ToggleTaskDone(val itemId: String, val occurrenceKey: String, val done: Boolean) : CalendarIntent
+    data class SaveTask(val item: StudyItem) : CalendarIntent
 }
 
 sealed interface CalendarEffect
@@ -132,6 +136,7 @@ class CalendarViewModel(
                 externalEvents = selectedEvents,
                 markersByDate = markers,
                 eventDates = eventDates,
+                subjects = subjects.values.filter { !it.isArchived },
             )
         }.onEach { updateState { it } }.launchIn(viewModelScope)
     }
@@ -148,6 +153,9 @@ class CalendarViewModel(
             }
             is CalendarIntent.ToggleTaskDone -> launchGuarded {
                 repository.toggleItemCompletion(intent.itemId, intent.occurrenceKey, intent.done)
+            }
+            is CalendarIntent.SaveTask -> launchGuarded {
+                repository.upsertStudyItem(intent.item)
             }
         }
     }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Settings
@@ -39,6 +40,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -50,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pulse.domain.date.OccasionCategory
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDuration
+import com.pulse.feature.common.TaskEditorSheet
 import com.pulse.ui.designsystem.JalaliMonthCalendar
 import com.pulse.ui.designsystem.segmentedItemShape
 import com.pulse.ui.designsystem.tabular
@@ -75,6 +80,7 @@ fun CalendarScreen(
     onOpenSettings: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    var showAddTask by remember { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -312,15 +318,32 @@ fun CalendarScreen(
         }
 
         // Tasks for Selected Day
-        if (state.dayTasks.isNotEmpty()) {
-            item(key = "tasks-header") {
+        item(key = "tasks-header") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = "برنامه‌های این روز",
                     style = MaterialTheme.typography.labelLarge,
                     color = cs.primary,
-                    modifier = Modifier.padding(top = 4.dp),
                 )
+                IconButton(
+                    onClick = { showAddTask = true },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "افزودن وظیفه به این روز",
+                        tint = cs.primary,
+                    )
+                }
             }
+        }
+        if (state.dayTasks.isNotEmpty()) {
             itemsIndexed(
                 items = state.dayTasks,
                 key = { _, occ -> "caltask-${occ.item.id}:${occ.occurrenceKey}" },
@@ -364,6 +387,20 @@ fun CalendarScreen(
                 }
             }
         }
+    }
+
+    if (showAddTask) {
+        TaskEditorSheet(
+            initialItem = null,
+            subjects = state.subjects,
+            defaultDate = state.selectedDate.toString(),
+            onDismiss = { showAddTask = false },
+            onSave = { item ->
+                onIntent(CalendarIntent.SaveTask(item))
+                showAddTask = false
+            },
+            onRequestNewSubject = {},
+        )
     }
 }
 
