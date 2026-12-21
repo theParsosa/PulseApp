@@ -1296,7 +1296,7 @@ private fun UpNextCard(
                 alpha = 0.14f,
                 contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
             )
@@ -1528,16 +1528,51 @@ private fun TaskRowCard(
         },
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // Clean detached vertical accent pill inset from the card edge
+            // Detached vertical accent bar with subtle concentric outer corner curve(s)
+            val curveTop = index == 0
+            val curveBottom = index == totalCount - 1
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(44.dp)
-                    .background(color = barColor, shape = CircleShape),
+                    .width(10.dp)
+                    .height(50.dp)
+                    .drawWithCache {
+                        onDrawBehind {
+                            val sw = 4.dp.toPx()
+                            val isRtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+                            val edgeX = if (isRtl) size.width - sw * 0.5f else sw * 0.5f
+                            val inwardDir = if (isRtl) -1f else 1f
+                            val curveSpan = 5.5.dp.toPx()
+                            val curveHeight = 9.dp.toPx()
+                            val topY = sw * 0.5f
+                            val bottomY = size.height - sw * 0.5f
+                            val path = androidx.compose.ui.graphics.Path().apply {
+                                if (curveTop) {
+                                    moveTo(edgeX + inwardDir * curveSpan, topY)
+                                    quadraticTo(edgeX, topY, edgeX, topY + curveHeight)
+                                } else {
+                                    moveTo(edgeX, topY)
+                                }
+                                if (curveBottom) {
+                                    lineTo(edgeX, bottomY - curveHeight)
+                                    quadraticTo(edgeX, bottomY, edgeX + inwardDir * curveSpan, bottomY)
+                                } else {
+                                    lineTo(edgeX, bottomY)
+                                }
+                            }
+                            drawPath(
+                                path = path,
+                                color = barColor,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = sw,
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                ),
+                            )
+                        }
+                    },
             )
             IconButton(onClick = onToggleDone) {
                 Icon(
