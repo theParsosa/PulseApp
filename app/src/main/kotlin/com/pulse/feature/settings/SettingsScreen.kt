@@ -334,7 +334,7 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = "صدای پایان دوره (با پیش‌نمایش آنی)",
+                                    text = "صدای پایان تمرکز",
                                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                                 )
                                 val bells = listOf(

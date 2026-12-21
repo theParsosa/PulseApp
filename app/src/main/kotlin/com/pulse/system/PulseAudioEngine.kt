@@ -18,6 +18,7 @@ class PulseAudioEngine(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val lock = Any()
     private var ambientPlayer: MediaPlayer? = null
+    private var activeOneShotPlayer: MediaPlayer? = null
     private var currentAmbientMode: String = "off"
 
     private val mediaAttrs: AudioAttributes by lazy {
@@ -91,16 +92,33 @@ class PulseAudioEngine(private val context: Context) {
 
     private fun playOneShot(resId: Int, volume: Float) {
         scope.launch {
-            val mp = createPlayer(resId, looping = false, volume = volume) ?: return@launch
-            mp.setOnCompletionListener { player ->
-                runCatching { player.release() }
-            }
-            mp.setOnErrorListener { player, _, _ ->
-                runCatching { player.release() }
-                true
-            }
-            runCatching { mp.start() }.onFailure {
-                runCatching { mp.release() }
+            synchronized(lock) {
+                activeOneShotPlayer?.let { prev ->
+                    runCatching { if (prev.isPlaying) prev.stop() }
+                    runCatching { prev.release() }
+                }
+                activeOneShotPlayer = null
+                val mp = createPlayer(resId, looping = false, volume = volume) ?: return@launch
+                activeOneShotPlayer = mp
+                mp.setOnCompletionListener { player ->
+                    synchronized(lock) {
+                        if (activeOneShotPlayer === player) activeOneShotPlayer = null
+                    }
+                    runCatching { player.release() }
+                }
+                mp.setOnErrorListener { player, _, _ ->
+                    synchronized(lock) {
+                        if (activeOneShotPlayer === player) activeOneShotPlayer = null
+                    }
+                    runCatching { player.release() }
+                    true
+                }
+                runCatching { mp.start() }.onFailure {
+                    synchronized(lock) {
+                        if (activeOneShotPlayer === mp) activeOneShotPlayer = null
+                    }
+                    runCatching { mp.release() }
+                }
             }
         }
     }
