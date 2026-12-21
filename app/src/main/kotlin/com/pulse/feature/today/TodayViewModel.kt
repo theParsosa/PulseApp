@@ -361,9 +361,42 @@ class TodayViewModel(
                 repository.upsertStudyItem(intent.item)
                 emitEffect(TodayEffect.ShowMessage("ذخیره شد"))
             }
+            is TodayIntent.SaveRecurringScoped -> launchGuarded {
+                val original = repository.studyItems.first().firstOrNull { it.id == intent.edited.id }
+                if (original == null) {
+                    repository.upsertStudyItem(intent.edited)
+                } else {
+                    val itemsToSave = com.pulse.domain.engine.RecurrenceEngine.applyScopedEdit(
+                        original = original,
+                        edited = intent.edited,
+                        occurrenceDate = intent.occurrenceDate,
+                        scope = intent.scope,
+                        newItemId = "item-${java.util.UUID.randomUUID()}",
+                        nowMs = System.currentTimeMillis(),
+                    )
+                    itemsToSave.forEach { repository.upsertStudyItem(it) }
+                }
+                emitEffect(TodayEffect.ShowMessage("ذخیره شد"))
+            }
             is TodayIntent.DeleteStudyItem -> launchGuarded {
                 repository.deleteStudyItem(intent.itemId)
                 emitEffect(TodayEffect.ShowMessage("وظیفه حذف شد"))
+            }
+            is TodayIntent.DeleteRecurringScoped -> launchGuarded {
+                val original = repository.studyItems.first().firstOrNull { it.id == intent.itemId } ?: return@launchGuarded
+                val updated = com.pulse.domain.engine.RecurrenceEngine.applyScopedDelete(
+                    item = original,
+                    occurrenceDate = intent.occurrenceDate,
+                    scope = intent.scope,
+                    nowMs = System.currentTimeMillis(),
+                )
+                repository.upsertStudyItem(updated)
+                val msg = when (intent.scope) {
+                    com.pulse.domain.engine.RecurrenceEditScope.THIS_ONLY -> "فقط همین نوبت حذف شد"
+                    com.pulse.domain.engine.RecurrenceEditScope.THIS_AND_FUTURE -> "این نوبت و بعدی‌ها حذف شدند"
+                    com.pulse.domain.engine.RecurrenceEditScope.ALL -> "همه‌ی موارد حذف شدند"
+                }
+                emitEffect(TodayEffect.ShowMessage(msg))
             }
             is TodayIntent.SkipOccurrence -> launchGuarded {
                 val item = repository.studyItems.first().firstOrNull { it.id == intent.itemId } ?: return@launchGuarded

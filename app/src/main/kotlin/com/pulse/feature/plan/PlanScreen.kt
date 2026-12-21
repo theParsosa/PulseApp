@@ -907,8 +907,16 @@ fun PlanScreen(
                 editingItem = null
             },
             onSave = { item -> onIntent(PlanIntent.SaveItem(item)) },
+            onSaveScoped = { item, scope ->
+                val occDate = item.scheduledDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: state.selectedDate
+                onIntent(PlanIntent.SaveRecurringScoped(item, occDate, scope))
+            },
             onDuplicate = { copy -> onIntent(PlanIntent.SaveItem(copy)) },
             onDelete = { id -> onIntent(PlanIntent.DeleteItem(id)) },
+            onDeleteScoped = { item, scope ->
+                val occDate = item.scheduledDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: state.selectedDate
+                onIntent(PlanIntent.DeleteRecurringScoped(item.id, occDate, scope))
+            },
             onRequestNewSubject = { showSubjectManager = true },
         )
     }

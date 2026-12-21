@@ -11,6 +11,8 @@ import com.pulse.data.sync.PulseRepository
 import com.pulse.domain.date.JalaliCalendar
 import com.pulse.domain.engine.BurnupPoint
 import com.pulse.domain.engine.PlanTimeframe
+import com.pulse.domain.engine.RecurrenceEditScope
+import com.pulse.domain.engine.RecurrenceEngine
 import com.pulse.domain.engine.ResolvedStudyOccurrence
 import com.pulse.domain.engine.UniversalPlanEngine
 import com.pulse.domain.model.AppError
@@ -92,7 +94,17 @@ sealed interface PlanIntent {
     data class UndoMove(val itemId: String, val previousDate: String?) : PlanIntent
     data class UndoBatchMove(val moves: List<Pair<String, String?>>) : PlanIntent
     data class SaveItem(val item: StudyItem) : PlanIntent
+    data class SaveRecurringScoped(
+        val edited: StudyItem,
+        val occurrenceDate: LocalDate,
+        val scope: RecurrenceEditScope,
+    ) : PlanIntent
     data class DeleteItem(val itemId: String) : PlanIntent
+    data class DeleteRecurringScoped(
+        val itemId: String,
+        val occurrenceDate: LocalDate,
+        val scope: RecurrenceEditScope,
+    ) : PlanIntent
     data class SaveSubject(val subject: Subject) : PlanIntent
     data class SaveGoal(val goal: GoalEvent) : PlanIntent
     data class DeleteGoal(val goalId: String) : PlanIntent
@@ -388,9 +400,42 @@ class PlanViewModel(
                 repository.upsertStudyItem(intent.item)
                 emitEffect(PlanEffect.ShowMessage("ذخیره شد"))
             }
+            is PlanIntent.SaveRecurringScoped -> launchGuarded {
+                val original = repository.studyItems.first().firstOrNull { it.id == intent.edited.id }
+                if (original == null) {
+                    repository.upsertStudyItem(intent.edited)
+                } else {
+                    val itemsToSave = RecurrenceEngine.applyScopedEdit(
+                        original = original,
+                        edited = intent.edited,
+                        occurrenceDate = intent.occurrenceDate,
+                        scope = intent.scope,
+                        newItemId = "item-${java.util.UUID.randomUUID()}",
+                        nowMs = System.currentTimeMillis(),
+                    )
+                    itemsToSave.forEach { repository.upsertStudyItem(it) }
+                }
+                emitEffect(PlanEffect.ShowMessage("ذخیره شد"))
+            }
             is PlanIntent.DeleteItem -> launchGuarded {
                 repository.deleteStudyItem(intent.itemId)
                 emitEffect(PlanEffect.ShowMessage("حذف شد"))
+            }
+            is PlanIntent.DeleteRecurringScoped -> launchGuarded {
+                val original = repository.studyItems.first().firstOrNull { it.id == intent.itemId } ?: return@launchGuarded
+                val updated = RecurrenceEngine.applyScopedDelete(
+                    item = original,
+                    occurrenceDate = intent.occurrenceDate,
+                    scope = intent.scope,
+                    nowMs = System.currentTimeMillis(),
+                )
+                repository.upsertStudyItem(updated)
+                val msg = when (intent.scope) {
+                    RecurrenceEditScope.THIS_ONLY -> "فقط همین نوبت حذف شد"
+                    RecurrenceEditScope.THIS_AND_FUTURE -> "این نوبت و بعدی‌ها حذف شدند"
+                    RecurrenceEditScope.ALL -> "همه‌ی موارد حذف شدند"
+                }
+                emitEffect(PlanEffect.ShowMessage(msg))
             }
             is PlanIntent.SaveSubject -> launchGuarded {
                 repository.upsertSubject(intent.subject)

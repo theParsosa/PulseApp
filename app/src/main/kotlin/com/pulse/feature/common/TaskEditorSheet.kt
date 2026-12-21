@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pulse.domain.date.JalaliCalendar
+import com.pulse.domain.engine.RecurrenceEditScope
 import com.pulse.domain.model.RecurrenceRule
 import com.pulse.domain.model.RecurrenceType
 import com.pulse.domain.model.StudyItem
@@ -78,6 +79,29 @@ import com.pulse.ui.designsystem.PulseTimePickerDialog
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.UUID
+
+private val TASK_PLACEHOLDERS = listOf(
+    "مثلاً: پیاده‌روی فردا ساعت ۷ صبح",
+    "مثلاً: خوردن قرص هر ۶ ساعت",
+    "مثلاً: خوردن میوه هر یکشنبه و سه‌شنبه",
+    "مثلاً: مرور گزارش ماهانه ۴۵ دقیقه مهم",
+    "مثلاً: تماس با مشتری پس‌فردا ساعت ۱۱",
+    "مثلاً: خرید هفتگی جمعه عصر",
+    "مثلاً: پرداخت قبض ۲۳ ام هر ماه",
+    "مثلاً: تمرین زبان نیم ساعت هر روز",
+    "مثلاً: مرتب کردن میز کار امشب",
+    "مثلاً: جلسه با تیم چهارشنبه ۱۴:۳۰",
+    "مثلاً: آب دادن به گل‌ها یک روز در میان",
+    "مثلاً: مطالعه کتاب ۲۰ دقیقه قبل خواب",
+    "مثلاً: بررسی ایمیل‌های مهم فردا صبح",
+    "مثلاً: ورزش روزهای زوج ساعت ۶ عصر",
+    "مثلاً: ارسال پیش‌نویس پروژه تا ۳ روز دیگه",
+    "مثلاً: نوشیدن آب هر ۲ ساعت",
+    "مثلاً: خرید دفترچه یادداشت",
+    "مثلاً: مرور هدف‌های هفته هر جمعه",
+    "مثلاً: رزرو وقت دکتر فردا ساعت ۱۰ صبح",
+    "مثلاً: پشتیبان‌گیری از فایل‌ها آخر هر ماه",
+)
 
 private enum class QuickExpandPanel {
     NONE,
@@ -95,8 +119,10 @@ fun TaskEditorSheet(
     reviewBoxEnabled: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (StudyItem) -> Unit,
+    onSaveScoped: ((StudyItem, RecurrenceEditScope) -> Unit)? = null,
     onDuplicate: ((StudyItem) -> Unit)? = null,
     onDelete: ((String) -> Unit)? = null,
+    onDeleteScoped: ((StudyItem, RecurrenceEditScope) -> Unit)? = null,
     onSkipOccurrence: ((StudyItem) -> Unit)? = null,
     onRequestNewSubject: () -> Unit,
 ) {
@@ -132,7 +158,13 @@ fun TaskEditorSheet(
     var monthlyDayOfMonth by remember(initialItem) {
         mutableStateOf(initialItem?.recurrence?.dayOfMonth)
     }
+    var intervalHours by remember(initialItem) {
+        mutableStateOf(initialItem?.recurrence?.intervalHours)
+    }
     var isReviewItem by remember(initialItem) { mutableStateOf(initialItem?.isReviewItem ?: false) }
+    val placeholderText = remember(initialItem) {
+        if (isEditing) "عنوان وظیفه..." else "کار جدید... ${TASK_PLACEHOLDERS.random()}"
+    }
 
     // Track manual overrides so live NLP doesn't stomp user chip picks
     var manualDate by remember { mutableStateOf(false) }
@@ -146,6 +178,8 @@ fun TaskEditorSheet(
     var showTimePicker by remember { mutableStateOf(false) }
     var showDurationPicker by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var pendingScopedSave by remember { mutableStateOf<StudyItem?>(null) }
+    var showScopedDelete by remember { mutableStateOf(false) }
 
     val todayStr = remember { LocalDate.now().toString() }
     val tomorrowStr = remember { LocalDate.now().plusDays(1).toString() }
@@ -167,6 +201,7 @@ fun TaskEditorSheet(
                     selectedDaysOfWeek = rec.daysOfWeek
                 }
                 monthlyDayOfMonth = rec.dayOfMonth
+                intervalHours = rec.intervalHours
             }
         }
     }
@@ -207,9 +242,11 @@ fun TaskEditorSheet(
                 decorationBox = { inner ->
                     if (title.isEmpty()) {
                         Text(
-                            text = if (isEditing) "عنوان وظیفه..." else "کار جدید... مثلاً خوندن شیمی فردا ساعت ۷ صبح",
+                            text = placeholderText,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     inner()
@@ -320,20 +357,37 @@ fun TaskEditorSheet(
                                 )
                             }
                             if (parsed.recurrence != null && !manualRecurrence) {
-                                val recLabel = when (parsed.recurrence!!.type) {
-                                    RecurrenceType.DAILY -> "هر روز"
-                                    RecurrenceType.WEEKDAYS -> "روزهای کاری"
-                                    RecurrenceType.SPECIFIC_DAYS -> "روزهای انتخابی"
-                                    RecurrenceType.WEEKLY -> "هر هفته"
-                                    RecurrenceType.MONTHLY -> "هر ماه"
-                                    RecurrenceType.INTERVAL_DAYS -> "تکرار دوره‌ای"
-                                    RecurrenceType.NONE -> ""
+                                val parsedRec = parsed.recurrence!!
+                                val recLabel = when {
+                                    parsedRec.intervalHours != null -> "هر ${parsedRec.intervalHours!!.toPersianDigits()} ساعت"
+                                    parsedRec.type == RecurrenceType.DAILY -> "هر روز"
+                                    parsedRec.type == RecurrenceType.WEEKDAYS -> "روزهای کاری"
+                                    parsedRec.type == RecurrenceType.SPECIFIC_DAYS -> {
+                                        val dayNames = parsedRec.daysOfWeek.sorted().map { d ->
+                                            when (d) {
+                                                DayOfWeek.SATURDAY.value -> "ش"
+                                                DayOfWeek.SUNDAY.value -> "ی"
+                                                DayOfWeek.MONDAY.value -> "د"
+                                                DayOfWeek.TUESDAY.value -> "س"
+                                                DayOfWeek.WEDNESDAY.value -> "چ"
+                                                DayOfWeek.THURSDAY.value -> "پ"
+                                                DayOfWeek.FRIDAY.value -> "ج"
+                                                else -> ""
+                                            }
+                                        }.filter { it.isNotEmpty() }.joinToString("، ")
+                                        if (dayNames.isNotEmpty()) "روزهای $dayNames" else "روزهای انتخابی"
+                                    }
+                                    parsedRec.type == RecurrenceType.WEEKLY -> "هر هفته"
+                                    parsedRec.type == RecurrenceType.MONTHLY -> "هر ماه"
+                                    parsedRec.type == RecurrenceType.INTERVAL_DAYS -> "هر ${parsedRec.intervalDays.toPersianDigits()} روز"
+                                    else -> ""
                                 }
                                 FilterChip(
                                     selected = true,
                                     onClick = {
                                         manualRecurrence = true
                                         recurrenceType = RecurrenceType.NONE
+                                        intervalHours = null
                                     },
                                     label = { Text(recLabel, maxLines = 1) },
                                     trailingIcon = {
@@ -600,8 +654,16 @@ fun TaskEditorSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (isEditing && onDelete != null) {
-                        IconButton(onClick = { confirmDelete = true }) {
+                    if (isEditing && (onDelete != null || onDeleteScoped != null)) {
+                        IconButton(
+                            onClick = {
+                                if (initialItem.isRecurring && onDeleteScoped != null) {
+                                    showScopedDelete = true
+                                } else {
+                                    confirmDelete = true
+                                }
+                            },
+                        ) {
                             Icon(Icons.Rounded.DeleteOutline, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error)
                         }
                     }
@@ -636,7 +698,7 @@ fun TaskEditorSheet(
                             Icon(Icons.Rounded.ContentCopy, contentDescription = "کپی")
                         }
                     }
-                    if (isEditing && initialItem!!.isRecurring && onSkipOccurrence != null) {
+                    if (isEditing && initialItem.isRecurring && onSkipOccurrence != null) {
                         TextButton(
                             onClick = {
                                 onSkipOccurrence(initialItem)
@@ -656,33 +718,38 @@ fun TaskEditorSheet(
                         if (finalTitle.isEmpty()) return@Surface
                         hasSubmitted = true
                         val now = System.currentTimeMillis()
-                        onSave(
-                            buildItemFromForm(
-                                id = initialItem?.id ?: "item-${UUID.randomUUID()}",
-                                title = finalTitle,
-                                subjectId = selectedSubjectId.ifBlank { "sub-general" },
-                                minutes = estimatedMinutes.coerceIn(1, 720),
-                                scheduledDate = scheduledDate,
-                                scheduledTime = scheduledTime,
-                                priority = priority,
-                                recurrenceType = recurrenceType,
-                                selectedDaysOfWeek = selectedDaysOfWeek,
-                                monthlyDayOfMonth = monthlyDayOfMonth,
-                                notes = notes,
-                                isReviewItem = isReviewItem,
-                                status = initialItem?.status ?: StudyItemStatus.TODO,
-                                sortOrder = initialItem?.sortOrder ?: 0,
-                                createdAt = initialItem?.createdAt ?: now,
-                                updatedAt = now,
-                                legacyTaskId = initialItem?.legacyTaskId,
-                                planId = initialItem?.planId,
-                                tags = initialItem?.tags.orEmpty(),
-                                existingSkippedDates = initialItem?.recurrence?.skippedDates.orEmpty(),
-                                existingEndDate = initialItem?.recurrence?.endDate,
-                                existingIntervalDays = initialItem?.recurrence?.intervalDays ?: 2,
-                            ),
+                        val built = buildItemFromForm(
+                            id = initialItem?.id ?: "item-${UUID.randomUUID()}",
+                            title = finalTitle,
+                            subjectId = selectedSubjectId.ifBlank { "sub-general" },
+                            minutes = estimatedMinutes.coerceIn(1, 720),
+                            scheduledDate = scheduledDate,
+                            scheduledTime = scheduledTime,
+                            priority = priority,
+                            recurrenceType = recurrenceType,
+                            selectedDaysOfWeek = selectedDaysOfWeek,
+                            monthlyDayOfMonth = monthlyDayOfMonth,
+                            notes = notes,
+                            isReviewItem = isReviewItem,
+                            status = initialItem?.status ?: StudyItemStatus.TODO,
+                            sortOrder = initialItem?.sortOrder ?: 0,
+                            createdAt = initialItem?.createdAt ?: now,
+                            updatedAt = now,
+                            legacyTaskId = initialItem?.legacyTaskId,
+                            planId = initialItem?.planId,
+                            tags = initialItem?.tags.orEmpty(),
+                            existingSkippedDates = initialItem?.recurrence?.skippedDates.orEmpty(),
+                            existingEndDate = initialItem?.recurrence?.endDate,
+                            existingIntervalDays = initialItem?.recurrence?.intervalDays ?: 2,
+                            existingIntervalHours = intervalHours,
                         )
-                        onDismiss()
+                        if (isEditing && initialItem.isRecurring && onSaveScoped != null) {
+                            pendingScopedSave = built
+                            hasSubmitted = false
+                        } else {
+                            onSave(built)
+                            onDismiss()
+                        }
                     },
                     enabled = title.trim().isNotEmpty() && !hasSubmitted,
                     shape = CircleShape,
@@ -773,6 +840,74 @@ fun TaskEditorSheet(
             },
         )
     }
+
+    pendingScopedSave?.let { editedItem ->
+        RecurrenceScopeDialog(
+            title = "این تغییر روی کدوم مورد اعمال بشه؟",
+            destructive = false,
+            onDismiss = { pendingScopedSave = null },
+            onSelectScope = { scope ->
+                pendingScopedSave = null
+                onSaveScoped?.invoke(editedItem, scope)
+                onDismiss()
+            },
+        )
+    }
+
+    if (showScopedDelete && initialItem != null && onDeleteScoped != null) {
+        RecurrenceScopeDialog(
+            title = "کدوم مورد از این تکرار حذف بشه؟",
+            destructive = true,
+            onDismiss = { showScopedDelete = false },
+            onSelectScope = { scope ->
+                showScopedDelete = false
+                onDeleteScoped(initialItem, scope)
+                onDismiss()
+            },
+        )
+    }
+}
+
+@Composable
+private fun RecurrenceScopeDialog(
+    title: String,
+    destructive: Boolean,
+    onDismiss: () -> Unit,
+    onSelectScope: (RecurrenceEditScope) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val accent = if (destructive) cs.error else cs.primary
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    RecurrenceEditScope.THIS_ONLY to "فقط همین یک بار",
+                    RecurrenceEditScope.THIS_AND_FUTURE to "این بار و بعدی‌ها",
+                    RecurrenceEditScope.ALL to "همه‌ی موارد",
+                ).forEach { (scope, label) ->
+                    Surface(
+                        onClick = { onSelectScope(scope) },
+                        shape = PulseShapes.Chip,
+                        color = cs.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = accent,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("انصراف") }
+        },
+    )
 }
 
 private fun buildItemFromForm(
@@ -798,11 +933,13 @@ private fun buildItemFromForm(
     existingSkippedDates: Set<String> = emptySet(),
     existingEndDate: String? = null,
     existingIntervalDays: Int = 2,
+    existingIntervalHours: Int? = null,
 ): StudyItem {
     val recurrence = when (recurrenceType) {
         RecurrenceType.NONE -> null
         RecurrenceType.DAILY -> RecurrenceRule(
             type = RecurrenceType.DAILY,
+            intervalHours = existingIntervalHours,
             endDate = existingEndDate,
             skippedDates = existingSkippedDates,
         )

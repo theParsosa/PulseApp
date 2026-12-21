@@ -3,6 +3,7 @@ package com.pulse.feature.today
 import com.pulse.data.preferences.PulseSettings
 import com.pulse.data.sync.SyncStatus
 import com.pulse.domain.date.JalaliCalendar
+import com.pulse.domain.engine.RecurrenceEditScope
 import com.pulse.domain.engine.ResolvedStudyOccurrence
 import com.pulse.domain.model.AppError
 import com.pulse.domain.model.ExternalCalendarEvent
@@ -80,7 +81,17 @@ sealed interface TodayIntent {
     data class MoveItemToDate(val itemId: String, val targetDate: String?) : TodayIntent
     data class UndoItemMoves(val moves: List<Pair<String, String?>>) : TodayIntent
     data class SaveStudyItem(val item: StudyItem) : TodayIntent
+    data class SaveRecurringScoped(
+        val edited: StudyItem,
+        val occurrenceDate: LocalDate,
+        val scope: RecurrenceEditScope,
+    ) : TodayIntent
     data class DeleteStudyItem(val itemId: String) : TodayIntent
+    data class DeleteRecurringScoped(
+        val itemId: String,
+        val occurrenceDate: LocalDate,
+        val scope: RecurrenceEditScope,
+    ) : TodayIntent
     data class SkipOccurrence(val itemId: String, val date: LocalDate) : TodayIntent
     data class UndoSkipOccurrence(val itemId: String, val date: LocalDate) : TodayIntent
     data class SaveSubject(val subject: Subject) : TodayIntent
