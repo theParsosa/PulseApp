@@ -289,18 +289,32 @@ fun TodayScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Ambient pastel top glow (cached across frames)
+        // Seamless full-height ambient glow (no horizontal cut-off when month expands)
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(280.dp)
+                .fillMaxSize()
                 .drawWithCache {
-                    val brush = Brush.radialGradient(
-                        colors = listOf(glowColor.copy(alpha = 0.55f), glowColor.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.25f, 0f),
-                        radius = size.width * 0.9f,
+                    val radial = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to glowColor.copy(alpha = 0.52f),
+                            0.45f to glowColor.copy(alpha = 0.22f),
+                            0.85f to glowColor.copy(alpha = 0.04f),
+                            1.0f to glowColor.copy(alpha = 0f),
+                        ),
+                        center = Offset(size.width * 0.28f, size.height * 0.06f),
+                        radius = maxOf(size.width, size.height) * 0.92f,
                     )
-                    onDrawBehind { drawRect(brush = brush) }
+                    val vertical = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to glowColor.copy(alpha = 0.18f),
+                            0.55f to glowColor.copy(alpha = 0.05f),
+                            1.0f to glowColor.copy(alpha = 0f),
+                        ),
+                    )
+                    onDrawBehind {
+                        drawRect(brush = radial)
+                        drawRect(brush = vertical)
+                    }
                 },
         )
 
@@ -702,8 +716,14 @@ fun TodayScreen(
                 editingItem = null
             },
             onSave = { item -> onIntent(TodayIntent.SaveStudyItem(item)) },
+            onSaveScoped = { item, scope ->
+                onIntent(TodayIntent.SaveRecurringScoped(item, state.selectedDate, scope))
+            },
             onDuplicate = { copy -> onIntent(TodayIntent.SaveStudyItem(copy)) },
             onDelete = { id -> onIntent(TodayIntent.DeleteStudyItem(id)) },
+            onDeleteScoped = { item, scope ->
+                onIntent(TodayIntent.DeleteRecurringScoped(item.id, state.selectedDate, scope))
+            },
             onSkipOccurrence = { item -> onIntent(TodayIntent.SkipOccurrence(item.id, state.selectedDate)) },
             onRequestNewSubject = { showSubjectManager = true },
         )
@@ -1248,6 +1268,7 @@ private fun UpNextCard(
     onStartFocus: () -> Unit,
     playModifier: Modifier = Modifier,
 ) {
+    val footstepColor = MaterialTheme.colorScheme.primary
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -1256,10 +1277,56 @@ private fun UpNextCard(
         color = Color.Transparent,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(
-            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawWithCache {
+                    val stepInk = footstepColor.copy(alpha = 0.085f)
+                    onDrawBehind {
+                        val w = size.width
+                        val h = size.height
+                        val steps = listOf(
+                            Triple(w * 0.14f, h * 0.72f, -18f),
+                            Triple(w * 0.25f, h * 0.48f, -10f),
+                            Triple(w * 0.37f, h * 0.62f, -20f),
+                            Triple(w * 0.49f, h * 0.36f, -12f),
+                        )
+                        steps.forEachIndexed { idx, (cx, cy, angle) ->
+                            val isLeft = idx % 2 == 0
+                            val mirror = if (isLeft) -1f else 1f
+                            drawContext.canvas.save()
+                            drawContext.canvas.translate(cx, cy)
+                            drawContext.canvas.rotate(angle)
+                            // Sole (forefoot + heel)
+                            drawOval(
+                                color = stepInk,
+                                topLeft = Offset(-7.dp.toPx(), -11.dp.toPx()),
+                                size = androidx.compose.ui.geometry.Size(14.dp.toPx(), 13.dp.toPx()),
+                            )
+                            drawOval(
+                                color = stepInk,
+                                topLeft = Offset(-5.dp.toPx(), 3.dp.toPx()),
+                                size = androidx.compose.ui.geometry.Size(10.dp.toPx(), 9.dp.toPx()),
+                            )
+                            // Subtle toe dots
+                            val toeOffsets = listOf(-4.5f, 0f, 4.2f)
+                            toeOffsets.forEachIndexed { tIdx, tx ->
+                                val r = (2.2f - tIdx * 0.35f).dp.toPx()
+                                drawCircle(
+                                    color = stepInk,
+                                    radius = r,
+                                    center = Offset((tx * mirror).dp.toPx(), (-13.5f + tIdx * 0.7f).dp.toPx()),
+                                )
+                            }
+                            drawContext.canvas.restore()
+                        }
+                    }
+                },
         ) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             Column {
                 Text(
                     text = "قدم بعدی",
@@ -1301,6 +1368,7 @@ private fun UpNextCard(
                     Text("شروع تمرکز")
                 }
             }
+        }
         }
     }
 }
@@ -1481,21 +1549,45 @@ private fun TaskRowCard(
             MaterialTheme.colorScheme.surfaceContainer
         },
     ) {
-        Row(
-            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        val barColor = if (completed) tierColor.copy(alpha = 0.38f) else tierColor
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Curved vertical accent bar hugging the start edge and matching the row corner radius
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(36.dp)
-                    .background(
-                        color = if (completed) tierColor.copy(alpha = 0.38f) else tierColor,
-                        shape = RoundedCornerShape(2.dp),
-                    ),
+                    .align(Alignment.CenterStart)
+                    .padding(start = 0.dp)
+                    .width(5.dp)
+                    .matchParentSize()
+                    .drawWithCache {
+                        onDrawBehind {
+                            val strokeW = size.width
+                            val cornerInset = if (index == 0 || index == totalCount - 1) 14.dp.toPx() else 5.dp.toPx()
+                            val path = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(strokeW * 0.5f, cornerInset)
+                                quadraticTo(
+                                    strokeW * 0.15f,
+                                    size.height * 0.5f,
+                                    strokeW * 0.5f,
+                                    size.height - cornerInset,
+                                )
+                            }
+                            drawPath(
+                                path = path,
+                                color = barColor,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = strokeW * 0.85f,
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                ),
+                            )
+                        }
+                    },
             )
-            IconButton(onClick = onToggleDone) {
+            Row(
+                modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                IconButton(onClick = onToggleDone) {
                 Icon(
                     imageVector = if (completed) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                     contentDescription = if (completed) {
@@ -1525,6 +1617,7 @@ private fun TaskRowCard(
                 ) {
                     val subjectTitle = occurrence.subject?.name ?: "عمومی"
                     val timePrefix = occurrence.item.scheduledTime?.let { "${it.toPersianDigits()} · " }.orEmpty()
+                    val hourlySuffix = occurrence.item.recurrence?.intervalHours?.let { " · هر ${it.toPersianDigits()} ساعت" }.orEmpty()
                     if (occurrence.item.priority != TaskPriority.P4) {
                         Icon(
                             imageVector = Icons.Rounded.Flag,
@@ -1534,7 +1627,7 @@ private fun TaskRowCard(
                         )
                     }
                     Text(
-                        text = "$timePrefix$subjectTitle · ${occurrence.item.estimatedMinutes.toPersianDuration()}",
+                        text = "$timePrefix$subjectTitle · ${occurrence.item.estimatedMinutes.toPersianDuration()}$hourlySuffix",
                         style = MaterialTheme.typography.bodyMedium.tabular,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1557,6 +1650,7 @@ private fun TaskRowCard(
                     )
                 }
             }
+        }
         }
     }
 }

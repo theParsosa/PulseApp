@@ -827,26 +827,27 @@ fun BentoStatTile(
                     enabled = motif != null,
                     alpha = 0.08f,
                 )
-                .padding(PaddingValues(horizontal = 14.dp, vertical = 14.dp)),
+                .padding(PaddingValues(horizontal = 12.dp, vertical = 12.dp)),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ArtBadge(
                         icon = icon,
                         containerColor = iconContainerColor,
                         contentColor = iconContentColor,
-                        size = 36.dp,
+                        size = 30.dp,
                         shape = CircleShape,
                     )
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = contentColor.copy(alpha = 0.78f),
-                        maxLines = 1,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = contentColor.copy(alpha = 0.82f),
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
