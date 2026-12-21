@@ -11,9 +11,21 @@ import android.content.Intent
 class FocusAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != ACTION_TIMER_BOUNDARY) return
-        if (!FocusTimerService.timerState.value.isRunning) return
-        val svc = Intent(context, FocusTimerService::class.java).setAction(FocusTimerService.ACTION_BOUNDARY_REACHED)
-        runCatching { context.startService(svc) }
+        val hasActive = FocusTimerService.timerState.value.isRunning || FocusTimerStore.load(context) != null
+        if (!hasActive) return
+        val actionSessionId = intent.getStringExtra(FocusTimerService.EXTRA_SESSION_ID)
+        val svc = Intent(context, FocusTimerService::class.java)
+            .setAction(FocusTimerService.ACTION_BOUNDARY_REACHED)
+            .apply {
+                if (actionSessionId != null) putExtra(FocusTimerService.EXTRA_SESSION_ID, actionSessionId)
+            }
+        runCatching {
+            if (FocusTimerService.timerState.value.isRunning) {
+                context.startService(svc)
+            } else {
+                context.startForegroundService(svc)
+            }
+        }
     }
 
     companion object {

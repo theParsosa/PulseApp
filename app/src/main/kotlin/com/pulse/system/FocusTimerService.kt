@@ -20,6 +20,9 @@ import com.pulse.MainActivity
 import com.pulse.R
 import com.pulse.data.preferences.PulsePreferences
 import com.pulse.data.sync.PulseRepository
+import com.pulse.domain.engine.FocusRecoveryOutcome
+import com.pulse.domain.engine.FocusSessionRecovery
+import com.pulse.domain.engine.FocusSessionSnapshot
 import com.pulse.domain.model.StudySession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +46,7 @@ enum class PomodoroPhase {
 }
 
 data class TimerServiceState(
+    val sessionId: String? = null,
     val isRunning: Boolean = false,
     val isPaused: Boolean = false,
     val taskId: Int? = null,
@@ -69,7 +73,9 @@ class FocusTimerService : Service() {
     private var tickJob: Job? = null
     private var startedAtMs: Long = 0L
     private var targetEndElapsedMs: Long = 0L
+    private var revision: Long = 0L
     private var noisyRegistered = false
+    private val loggedSessionKeys = mutableSetOf<String>()
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -96,7 +102,28 @@ class FocusTimerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureChannel()
-        when (intent?.action) {
+        val action = intent?.action
+        val actionSessionId = intent?.getStringExtra(EXTRA_SESSION_ID)
+
+        if (action == null) {
+            restoreFromStore()
+            return if (_timerState.value.isRunning) START_STICKY else START_NOT_STICKY
+        }
+
+        // If a recreated process receives a notification/alarm action before in-memory state is loaded, restore first.
+        if (!_timerState.value.isRunning && action !in setOf(ACTION_START, ACTION_START_POMODORO, ACTION_STOP)) {
+            restoreFromStore()
+        }
+
+        // Reject stale notification/alarm actions targeting an older session.
+        if (action !in setOf(ACTION_START, ACTION_START_POMODORO, ACTION_STOP) &&
+            actionSessionId != null &&
+            !FocusSessionRecovery.isActionValidForSession(_timerState.value.sessionId, actionSessionId)
+        ) {
+            return if (_timerState.value.isRunning) START_STICKY else START_NOT_STICKY
+        }
+
+        when (action) {
             ACTION_START -> {
                 val taskId = intent.getIntExtra(EXTRA_TASK_ID, -1).takeIf { it >= 0 }
                 val itemId = intent.getStringExtra(EXTRA_ITEM_ID)
@@ -130,6 +157,137 @@ class FocusTimerService : Service() {
         return if (_timerState.value.isRunning) START_STICKY else START_NOT_STICKY
     }
 
+    private fun restoreFromStore() {
+        val snapshot = FocusTimerStore.load(this) ?: return
+        val outcome = FocusSessionRecovery.evaluate(
+            snapshot = snapshot,
+            currentWallMs = System.currentTimeMillis(),
+            currentElapsedMs = SystemClock.elapsedRealtime(),
+            currentBootCount = FocusTimerStore.currentBootCount(this),
+        )
+        when (outcome) {
+            FocusRecoveryOutcome.NoSession -> return
+            is FocusRecoveryOutcome.ResumeRunning -> {
+                val s = outcome.snapshot
+                val phase = runCatching { PomodoroPhase.valueOf(s.pomodoroPhaseName) }.getOrDefault(PomodoroPhase.WORK)
+                startedAtMs = s.startedAtWallMs
+                revision = s.revision
+                _timerState.value = TimerServiceState(
+                    sessionId = s.sessionId,
+                    isRunning = true,
+                    isPaused = false,
+                    taskId = s.taskId,
+                    itemId = s.itemId,
+                    occurrenceKey = s.occurrenceKey,
+                    taskTitle = s.taskTitle,
+                    subject = s.subject,
+                    remainingSeconds = outcome.remainingSeconds,
+                    totalSeconds = s.totalSeconds,
+                    isPomodoroMode = s.isPomodoroMode,
+                    pomodoroPhase = phase,
+                    pomodoroRound = s.pomodoroRound,
+                    pomodoroTotalRounds = s.pomodoroTotalRounds,
+                    workMinutes = s.workMinutes,
+                    shortBreakMinutes = s.shortBreakMinutes,
+                    longBreakMinutes = s.longBreakMinutes,
+                )
+                resetTargetEndAndAlarm(outcome.remainingSeconds)
+                promoteForeground()
+                startTicker()
+            }
+            is FocusRecoveryOutcome.RestorePaused -> {
+                val s = outcome.snapshot
+                val phase = runCatching { PomodoroPhase.valueOf(s.pomodoroPhaseName) }.getOrDefault(PomodoroPhase.WORK)
+                startedAtMs = s.startedAtWallMs
+                revision = s.revision
+                _timerState.value = TimerServiceState(
+                    sessionId = s.sessionId,
+                    isRunning = true,
+                    isPaused = true,
+                    taskId = s.taskId,
+                    itemId = s.itemId,
+                    occurrenceKey = s.occurrenceKey,
+                    taskTitle = s.taskTitle,
+                    subject = s.subject,
+                    remainingSeconds = outcome.remainingSeconds,
+                    totalSeconds = s.totalSeconds,
+                    isPomodoroMode = s.isPomodoroMode,
+                    pomodoroPhase = phase,
+                    pomodoroRound = s.pomodoroRound,
+                    pomodoroTotalRounds = s.pomodoroTotalRounds,
+                    workMinutes = s.workMinutes,
+                    shortBreakMinutes = s.shortBreakMinutes,
+                    longBreakMinutes = s.longBreakMinutes,
+                )
+                promoteForeground()
+            }
+            is FocusRecoveryOutcome.CompleteElapsed -> {
+                val s = outcome.snapshot
+                FocusTimerStore.clear(this)
+                if (loggedSessionKeys.add(outcome.sessionLogId) && outcome.isWorkPhase) {
+                    scope.launch {
+                        val settings = prefs.settings.first()
+                        if (settings.soundEffectsEnabled) audio.playFocusFinish(settings.finishBellStyle)
+                        repository.logStudySession(
+                            StudySession(
+                                id = outcome.sessionLogId,
+                                taskId = s.taskId,
+                                subject = s.subject,
+                                localDate = LocalDate.now().toString(),
+                                durationMinutes = outcome.completedDurationMinutes,
+                                startedAt = s.startedAtWallMs.takeIf { it > 0L }
+                                    ?: (outcome.endedAtWallMs - outcome.completedDurationMinutes * 60_000L),
+                                endedAt = outcome.endedAtWallMs,
+                                updatedAt = outcome.endedAtWallMs,
+                                itemId = s.itemId,
+                            )
+                        )
+                    }
+                }
+                stopSelfCleanly()
+            }
+            is FocusRecoveryOutcome.RequiresUserRecovery -> {
+                // Keep snapshot durable until user explicitly continues/finishes/discards;
+                // never silently fabricate elapsed time after reboot or clock anomaly.
+                stopSelf()
+            }
+        }
+    }
+
+    private fun persistCurrentState() {
+        val cur = _timerState.value
+        val sid = cur.sessionId ?: return
+        if (!cur.isRunning) return
+        revision += 1L
+        val nowWall = System.currentTimeMillis()
+        FocusTimerStore.save(
+            this,
+            FocusSessionSnapshot(
+                sessionId = sid,
+                taskId = cur.taskId,
+                itemId = cur.itemId,
+                occurrenceKey = cur.occurrenceKey,
+                taskTitle = cur.taskTitle,
+                subject = cur.subject,
+                isPaused = cur.isPaused,
+                isPomodoroMode = cur.isPomodoroMode,
+                pomodoroPhaseName = cur.pomodoroPhase.name,
+                pomodoroRound = cur.pomodoroRound,
+                pomodoroTotalRounds = cur.pomodoroTotalRounds,
+                workMinutes = cur.workMinutes,
+                shortBreakMinutes = cur.shortBreakMinutes,
+                longBreakMinutes = cur.longBreakMinutes,
+                totalSeconds = cur.totalSeconds,
+                remainingSecondsAtSave = cur.remainingSeconds,
+                startedAtWallMs = startedAtMs.takeIf { it > 0L } ?: nowWall,
+                segmentStartElapsedMs = SystemClock.elapsedRealtime(),
+                segmentStartWallMs = nowWall,
+                bootCount = FocusTimerStore.currentBootCount(this),
+                revision = revision,
+            ),
+        )
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         if (_timerState.value.isRunning) {
@@ -147,6 +305,7 @@ class FocusTimerService : Service() {
     ) {
         startedAtMs = System.currentTimeMillis()
         _timerState.value = TimerServiceState(
+            sessionId = UUID.randomUUID().toString(),
             isRunning = true,
             isPaused = false,
             taskId = taskId,
@@ -157,6 +316,7 @@ class FocusTimerService : Service() {
             remainingSeconds = totalSec,
             totalSeconds = totalSec,
         )
+        persistCurrentState()
         resetTargetEndAndAlarm(totalSec)
         promoteForeground()
         startTicker()
@@ -181,6 +341,7 @@ class FocusTimerService : Service() {
         startedAtMs = System.currentTimeMillis()
         val workSec = workMin * 60
         _timerState.value = TimerServiceState(
+            sessionId = UUID.randomUUID().toString(),
             isRunning = true,
             isPaused = false,
             taskId = taskId,
@@ -198,6 +359,7 @@ class FocusTimerService : Service() {
             shortBreakMinutes = shortMin,
             longBreakMinutes = longMin,
         )
+        persistCurrentState()
         resetTargetEndAndAlarm(workSec)
         promoteForeground()
         startTicker()
@@ -222,6 +384,7 @@ class FocusTimerService : Service() {
             totalSeconds = workSec,
         )
         resetTargetEndAndAlarm(workSec)
+        persistCurrentState()
         startTicker()
         updateNotification()
         scope.launch {
@@ -251,24 +414,33 @@ class FocusTimerService : Service() {
                 totalSeconds = breakSec,
             )
             resetTargetEndAndAlarm(breakSec)
+            persistCurrentState()
             updateNotification()
             startTicker()
-            scope.launch {
-                val s = prefs.settings.first()
-                if (s.soundEffectsEnabled) audio.playFocusFinish(s.finishBellStyle)
-                repository.logStudySession(
-                    StudySession(
-                        id = UUID.randomUUID().toString(),
-                        taskId = cur.taskId,
-                        subject = cur.subject,
-                        localDate = LocalDate.now().toString(),
-                        durationMinutes = cur.workMinutes.coerceAtLeast(1),
-                        startedAt = startedAtMs.takeIf { it > 0L } ?: (now - cur.workMinutes * 60_000L),
-                        endedAt = now,
-                        updatedAt = now,
-                        itemId = cur.itemId,
+            val logId = FocusSessionRecovery.deterministicLogId(
+                sessionId = cur.sessionId ?: UUID.randomUUID().toString(),
+                isPomodoroMode = true,
+                pomodoroRound = cur.pomodoroRound,
+                pomodoroPhaseName = cur.pomodoroPhase.name,
+            )
+            if (loggedSessionKeys.add(logId)) {
+                scope.launch {
+                    val s = prefs.settings.first()
+                    if (s.soundEffectsEnabled) audio.playFocusFinish(s.finishBellStyle)
+                    repository.logStudySession(
+                        StudySession(
+                            id = logId,
+                            taskId = cur.taskId,
+                            subject = cur.subject,
+                            localDate = LocalDate.now().toString(),
+                            durationMinutes = cur.workMinutes.coerceAtLeast(1),
+                            startedAt = startedAtMs.takeIf { it > 0L } ?: (now - cur.workMinutes * 60_000L),
+                            endedAt = now,
+                            updatedAt = now,
+                            itemId = cur.itemId,
+                        )
                     )
-                )
+                }
             }
         } else {
             val nextRound = if (cur.pomodoroPhase == PomodoroPhase.LONG_BREAK) 1 else cur.pomodoroRound + 1
@@ -282,6 +454,7 @@ class FocusTimerService : Service() {
                 totalSeconds = workSec,
             )
             resetTargetEndAndAlarm(workSec)
+            persistCurrentState()
             updateNotification()
             startTicker()
             scope.launch {
@@ -306,6 +479,7 @@ class FocusTimerService : Service() {
             startTicker()
             syncAmbientWithSettings()
         }
+        persistCurrentState()
         updateNotification()
     }
 
@@ -332,6 +506,7 @@ class FocusTimerService : Service() {
             totalSeconds = cur.totalSeconds + addSec,
         )
         if (!cur.isPaused) resetTargetEndAndAlarm(nextRemaining)
+        persistCurrentState()
         updateNotification()
     }
 
@@ -370,6 +545,9 @@ class FocusTimerService : Service() {
     private fun boundaryAlarmPendingIntent(): PendingIntent {
         val intent = Intent(this, FocusAlarmReceiver::class.java)
             .setAction(FocusAlarmReceiver.ACTION_TIMER_BOUNDARY)
+            .apply {
+                _timerState.value.sessionId?.let { putExtra(EXTRA_SESSION_ID, it) }
+            }
         return PendingIntent.getBroadcast(
             this,
             ALARM_REQ_CODE,
@@ -384,22 +562,30 @@ class FocusTimerService : Service() {
             stopSelfCleanly()
             return
         }
+        val sid = cur.sessionId ?: UUID.randomUUID().toString()
+        val logId = FocusSessionRecovery.deterministicLogId(
+            sessionId = sid,
+            isPomodoroMode = cur.isPomodoroMode,
+            pomodoroRound = cur.pomodoroRound,
+            pomodoroPhaseName = cur.pomodoroPhase.name,
+        )
         tickJob?.cancel()
         cancelBoundaryAlarm()
+        FocusTimerStore.clear(this)
         _timerState.value = TimerServiceState()
         val elapsedMin = ((cur.totalSeconds - cur.remainingSeconds).coerceAtLeast(60)) / 60
         val now = System.currentTimeMillis()
         audio.stopAmbient()
         scope.launch {
             val inWork = !cur.isPomodoroMode || cur.pomodoroPhase == PomodoroPhase.WORK
-            if (inWork) {
+            if (inWork && loggedSessionKeys.add(logId)) {
                 val s = prefs.settings.first()
                 if (playFinishBell && s.soundEffectsEnabled) {
                     audio.playFocusFinish(s.finishBellStyle)
                 }
                 repository.logStudySession(
                     StudySession(
-                        id = UUID.randomUUID().toString(),
+                        id = logId,
                         taskId = cur.taskId,
                         subject = cur.subject,
                         localDate = LocalDate.now().toString(),
@@ -507,7 +693,11 @@ class FocusTimerService : Service() {
     }
 
     private fun servicePendingIntent(reqCode: Int, action: String): PendingIntent {
-        val intent = Intent(this, FocusTimerService::class.java).setAction(action)
+        val intent = Intent(this, FocusTimerService::class.java)
+            .setAction(action)
+            .apply {
+                _timerState.value.sessionId?.let { putExtra(EXTRA_SESSION_ID, it) }
+            }
         return PendingIntent.getService(
             this,
             reqCode,
@@ -536,6 +726,7 @@ class FocusTimerService : Service() {
         tickJob?.cancel()
         cancelBoundaryAlarm()
         audio.stopAmbient()
+        FocusTimerStore.clear(this)
         _timerState.value = TimerServiceState()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -570,6 +761,7 @@ class FocusTimerService : Service() {
         const val ACTION_STOP = "com.pulse.action.STOP"
 
         const val EXTRA_TASK_ID = "task_id"
+        const val EXTRA_SESSION_ID = "session_id"
         const val EXTRA_ITEM_ID = "item_id"
         const val EXTRA_OCCURRENCE_KEY = "occurrence_key"
         const val EXTRA_TASK_TITLE = "task_title"
@@ -660,7 +852,8 @@ class FocusTimerService : Service() {
         }
 
         fun stop(context: Context) {
-            val wasRunning = _timerState.value.isRunning
+            val wasRunning = _timerState.value.isRunning || FocusTimerStore.load(context) != null
+            FocusTimerStore.clear(context)
             _timerState.value = TimerServiceState()
             if (wasRunning) {
                 runCatching {
