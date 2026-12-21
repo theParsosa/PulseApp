@@ -189,7 +189,7 @@ fun CalendarScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "مناسبت یا رویداد تاریخی فعالی برای این روز ثبت نشده است.",
+                        text = "برای این روز مناسبتی ثبت نشده.",
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
@@ -315,7 +315,7 @@ fun CalendarScreen(
         if (state.dayTasks.isNotEmpty()) {
             item(key = "tasks-header") {
                 Text(
-                    text = "برنامه مطالعه این روز",
+                    text = "برنامه‌های این روز",
                     style = MaterialTheme.typography.labelLarge,
                     color = cs.primary,
                     modifier = Modifier.padding(top = 4.dp),
