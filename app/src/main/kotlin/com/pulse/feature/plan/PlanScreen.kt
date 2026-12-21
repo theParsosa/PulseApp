@@ -1,5 +1,9 @@
 package com.pulse.feature.plan
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.text.style.TextAlign
@@ -111,6 +115,9 @@ fun PlanRoute(
                 is PlanEffect.ShowUndo -> onShowUndo(effect.text) {
                     viewModel.onIntent(PlanIntent.UndoMove(effect.itemId, effect.previousDate))
                 }
+                is PlanEffect.ShowBatchUndo -> onShowUndo(effect.text) {
+                    viewModel.onIntent(PlanIntent.UndoBatchMove(effect.moves))
+                }
             }
         }
     }
@@ -145,11 +152,24 @@ fun PlanScreen(
     var editingGoal by remember { mutableStateOf<GoalEvent?>(null) }
     var goalsExpanded by remember { mutableStateOf(false) }
     var showAiSheet by remember { mutableStateOf(false) }
+    var selectedItemIds by remember { mutableStateOf(emptySet<String>()) }
+    var showBatchDatePicker by remember { mutableStateOf(false) }
 
     val effectiveViewMode = if (state.viewMode == PlanViewMode.REVIEW && !reviewBoxEnabled) {
         PlanViewMode.LIST
     } else {
         state.viewMode
+    }
+
+    LaunchedEffect(effectiveViewMode) {
+        selectedItemIds = emptySet()
+    }
+    BackHandler(enabled = selectedItemIds.isNotEmpty()) {
+        selectedItemIds = emptySet()
+    }
+    val toggleSelection: (String) -> Unit = { id ->
+        PulseHaptics.tap(view)
+        selectedItemIds = if (id in selectedItemIds) selectedItemIds - id else selectedItemIds + id
     }
 
     val headerBlock: @Composable () -> Unit = {
@@ -533,6 +553,9 @@ fun PlanScreen(
                                 occurrence = occ,
                                 index = index,
                                 totalCount = state.inboxItems.size,
+                                selected = occ.item.id in selectedItemIds,
+                                selectionMode = selectedItemIds.isNotEmpty(),
+                                onToggleSelect = { toggleSelection(occ.item.id) },
                                 onScheduleToday = { onIntent(PlanIntent.MoveItem(occ.item.id, todayIso)) },
                                 onScheduleTomorrow = { onIntent(PlanIntent.MoveItem(occ.item.id, tomorrowIso)) },
                                 onPickDate = { reschedulingItem = occ.item },
@@ -628,6 +651,9 @@ fun PlanScreen(
                                 totalCount = state.overdueItems.size,
                                 showDate = true,
                                 isOverdue = true,
+                                selected = occ.item.id in selectedItemIds,
+                                selectionMode = selectedItemIds.isNotEmpty(),
+                                onToggleSelect = { toggleSelection(occ.item.id) },
                                 onToggleDone = { onIntent(PlanIntent.ToggleItem(occ.item.id, occ.occurrenceKey, true)) },
                                 onReschedule = { reschedulingItem = occ.item },
                                 onEdit = {
@@ -713,6 +739,9 @@ fun PlanScreen(
                                     index = index,
                                     totalCount = dayItems.size,
                                     showDate = false,
+                                    selected = occ.item.id in selectedItemIds,
+                                    selectionMode = selectedItemIds.isNotEmpty(),
+                                    onToggleSelect = { toggleSelection(occ.item.id) },
                                     onToggleDone = { onIntent(PlanIntent.ToggleItem(occ.item.id, occ.occurrenceKey, !occ.done)) },
                                     onReschedule = { reschedulingItem = occ.item },
                                     onEdit = {
@@ -763,6 +792,92 @@ fun PlanScreen(
                 }
             }
         }
+
+        AnimatedVisibility(
+            visible = selectedItemIds.isNotEmpty(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 96.dp),
+        ) {
+            Surface(
+                shape = PulseShapes.Card,
+                color = cs.primaryContainer,
+                tonalElevation = 4.dp,
+                shadowElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    IconButton(
+                        onClick = { selectedItemIds = emptySet() },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "لغو انتخاب",
+                            tint = cs.onPrimaryContainer,
+                        )
+                    }
+                    Text(
+                        text = "${selectedItemIds.size.toPersianDigits()} انتخاب",
+                        style = MaterialTheme.typography.labelLarge.tabular,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onPrimaryContainer,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            onIntent(PlanIntent.MoveItems(selectedItemIds, todayIso))
+                            selectedItemIds = emptySet()
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("امروز", maxLines = 1)
+                    }
+                    TextButton(
+                        onClick = {
+                            onIntent(PlanIntent.MoveItems(selectedItemIds, tomorrowIso))
+                            selectedItemIds = emptySet()
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("فردا", maxLines = 1)
+                    }
+                    IconButton(
+                        onClick = { showBatchDatePicker = true },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.CalendarMonth,
+                            contentDescription = "انتخاب تاریخ گروهی",
+                            tint = cs.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showBatchDatePicker) {
+        PulseDatePickerDialog(
+            initialDate = state.selectedDate,
+            today = state.today,
+            allowClear = true,
+            clearLabel = "انتقال به صندوق",
+            title = "انتقال گروهی ${selectedItemIds.size.toPersianDigits()} وظیفه",
+            onDismiss = { showBatchDatePicker = false },
+            onSelectDate = { picked ->
+                onIntent(PlanIntent.MoveItems(selectedItemIds, picked?.toString()))
+                selectedItemIds = emptySet()
+                showBatchDatePicker = false
+            },
+        )
     }
 
     if (reschedulingItem != null) {
@@ -889,11 +1004,15 @@ private fun TriageSummaryTile(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun InboxTriageCard(
     occurrence: ResolvedStudyOccurrence,
     index: Int,
     totalCount: Int,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    onToggleSelect: () -> Unit = {},
     onScheduleToday: () -> Unit,
     onScheduleTomorrow: () -> Unit,
     onPickDate: () -> Unit,
@@ -909,12 +1028,16 @@ private fun InboxTriageCard(
         TaskPriority.P4 -> cs.onSurfaceVariant
     }
     Surface(
-        onClick = onEdit,
         shape = shape,
-        color = cs.surfaceContainer,
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.65f) else cs.surfaceContainer,
+        border = if (selected) BorderStroke(1.5.dp, cs.primary) else null,
         modifier = Modifier
             .fillMaxWidth()
-            .reveal(index),
+            .reveal(index)
+            .combinedClickable(
+                onClick = { if (selectionMode) onToggleSelect() else onEdit() },
+                onLongClick = onToggleSelect,
+            ),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -970,6 +1093,7 @@ private fun InboxTriageCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlanOccurrenceRow(
     occurrence: ResolvedStudyOccurrence,
@@ -977,6 +1101,9 @@ private fun PlanOccurrenceRow(
     totalCount: Int,
     showDate: Boolean = false,
     isOverdue: Boolean = false,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    onToggleSelect: () -> Unit = {},
     onToggleDone: () -> Unit,
     onReschedule: (() -> Unit)? = null,
     onEdit: () -> Unit,
@@ -991,16 +1118,21 @@ private fun PlanOccurrenceRow(
         TaskPriority.P4 -> cs.onSurfaceVariant
     }
     Surface(
-        onClick = onEdit,
         shape = shape,
         color = when {
+            selected -> cs.primaryContainer.copy(alpha = 0.65f)
             isOverdue -> cs.errorContainer.copy(alpha = 0.25f)
             occurrence.done -> cs.surfaceContainerLow
             else -> cs.surfaceContainer
         },
+        border = if (selected) BorderStroke(1.5.dp, cs.primary) else null,
         modifier = Modifier
             .fillMaxWidth()
-            .reveal(index),
+            .reveal(index)
+            .combinedClickable(
+                onClick = { if (selectionMode) onToggleSelect() else onEdit() },
+                onLongClick = onToggleSelect,
+            ),
     ) {
         Row(
             modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),

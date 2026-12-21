@@ -102,6 +102,7 @@ sealed interface PlanEffect {
     data class ShowMessage(val text: String) : PlanEffect
     data class ShowError(val error: AppError) : PlanEffect
     data class ShowUndo(val text: String, val itemId: String, val previousDate: String?) : PlanEffect
+    data class ShowBatchUndo(val text: String, val moves: List<Pair<String, String?>>) : PlanEffect
 }
 
 class PlanViewModel(
@@ -354,17 +355,26 @@ class PlanViewModel(
                     JalaliCalendar.formatShort(LocalDate.parse(it))
                 } ?: "صندوق ورودی"
                 emitEffect(
-                    PlanEffect.ShowMessage("${moves.size.toPersianDigits()} وظیفه به $targetLabel منتقل شد"),
+                    PlanEffect.ShowBatchUndo(
+                        text = "${moves.size.toPersianDigits()} وظیفه به $targetLabel منتقل شد",
+                        moves = moves,
+                    ),
                 )
             }
             PlanIntent.MoveOverdueToToday -> launchGuarded {
                 val todayStr = LocalDate.now().toString()
                 val overdue = state.value.overdueItems
                 if (overdue.isEmpty()) return@launchGuarded
-                overdue.forEach { occ ->
+                val moves = overdue.map { occ ->
                     repository.moveItemToDate(occ.item.id, todayStr)
+                    occ.item.id to occ.item.scheduledDate
                 }
-                emitEffect(PlanEffect.ShowMessage("${overdue.size.toPersianDigits()} وظیفه عقب‌افتاده به امروز منتقل شد"))
+                emitEffect(
+                    PlanEffect.ShowBatchUndo(
+                        text = "${moves.size.toPersianDigits()} وظیفه عقب‌افتاده به امروز منتقل شد",
+                        moves = moves,
+                    ),
+                )
             }
             is PlanIntent.UndoMove -> launchGuarded {
                 repository.moveItemToDate(intent.itemId, intent.previousDate)
