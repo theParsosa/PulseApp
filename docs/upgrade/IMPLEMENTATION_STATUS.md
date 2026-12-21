@@ -441,3 +441,19 @@ Status: COMPLETE
 
 ### Files modified
 - `app/src/main/kotlin/com/pulse/feature/common/WelcomeOnboardingSheet.kt`
+
+---
+
+## P2-02 (Domain) — Recurring Task Occurrence Skip
+
+Status: IN_PROGRESS (domain + tests complete; UI button deferred)
+
+### Changes
+- Added backward-compatible `skippedDates: Set<String> = emptySet()` to `RecurrenceRule` (zero Room migration required).
+- Updated `RecurrenceEngine.occursOn` to exclude `skippedDates`, and added pure helpers `skipOccurrence` / `unskipOccurrence`.
+- Added regression coverage in `TemporalRegressionTest` verifying that skipping hides only the targeted date while preserving the series anchor and other occurrences.
+
+### Files modified
+- `core/domain/src/main/kotlin/com/pulse/domain/model/UniversalModels.kt`
+- `core/domain/src/main/kotlin/com/pulse/domain/engine/RecurrenceEngine.kt`
+- `core/domain/src/test/kotlin/com/pulse/domain/date/TemporalRegressionTest.kt`
