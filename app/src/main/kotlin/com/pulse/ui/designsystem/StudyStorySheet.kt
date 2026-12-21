@@ -624,34 +624,14 @@ private fun PulseMinimalLogoBadge(
     Surface(
         shape = CircleShape,
         color = containerColor,
-        modifier = modifier.size(30.dp),
+        modifier = modifier.size(32.dp),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val scale = size.minDimension / 56f
-            val ox = size.width / 2f - 53.5f * scale
-            val oy = size.height / 2f - 56f * scale
-            val path = Path().apply {
-                moveTo(ox + 31f * scale, oy + 56f * scale)
-                lineTo(ox + 41f * scale, oy + 56f * scale)
-                lineTo(ox + 46.5f * scale, oy + 41f * scale)
-                lineTo(ox + 53.5f * scale, oy + 69f * scale)
-                lineTo(ox + 60.5f * scale, oy + 48f * scale)
-                lineTo(ox + 65f * scale, oy + 56f * scale)
-                lineTo(ox + 75.5f * scale, oy + 56f * scale)
-            }
-            drawPath(
-                path = path,
-                color = iconTint,
-                style = Stroke(
-                    width = 4.8f * scale,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-            )
-            drawCircle(
-                color = iconTint,
-                radius = 3.2f * scale,
-                center = Offset(ox + 76f * scale, oy + 56f * scale),
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.pulse.R.drawable.ic_pulse_logo_mono),
+                contentDescription = "پالس",
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(iconTint),
+                modifier = Modifier.size(20.dp),
             )
         }
     }

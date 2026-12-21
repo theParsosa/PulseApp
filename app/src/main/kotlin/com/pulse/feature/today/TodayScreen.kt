@@ -76,6 +76,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -282,38 +283,47 @@ fun TodayScreen(
         state.occurrences.filter { it.done }
     }
 
-    val glowColor = if (state.isFloorComplete) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
-    }
+    val primaryGlowColor = MaterialTheme.colorScheme.primaryContainer
+    val secondaryGlowColor = MaterialTheme.colorScheme.secondaryContainer
+    val tertiaryGlowColor = MaterialTheme.colorScheme.tertiaryContainer
+    val floorGlow = state.isFloorComplete
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Seamless full-height ambient glow (no horizontal cut-off when month expands)
+        // Seamless full-height multi-hue ambient glow weaving logo colors (teal + violet + whisper of coral)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawWithCache {
-                    val radial = Brush.radialGradient(
+                    val mainGlow = Brush.radialGradient(
                         colorStops = arrayOf(
-                            0.0f to glowColor.copy(alpha = 0.52f),
-                            0.45f to glowColor.copy(alpha = 0.22f),
-                            0.85f to glowColor.copy(alpha = 0.04f),
-                            1.0f to glowColor.copy(alpha = 0f),
+                            0.0f to (if (floorGlow) secondaryGlowColor else primaryGlowColor).copy(alpha = 0.44f),
+                            0.46f to (if (floorGlow) secondaryGlowColor else primaryGlowColor).copy(alpha = 0.16f),
+                            0.9f to Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.28f, size.height * 0.06f),
-                        radius = maxOf(size.width, size.height) * 0.92f,
+                        center = Offset(size.width * 0.22f, size.height * 0.05f),
+                        radius = maxOf(size.width, size.height) * 0.85f,
                     )
-                    val vertical = Brush.verticalGradient(
+                    val sideGlow = Brush.radialGradient(
                         colorStops = arrayOf(
-                            0.0f to glowColor.copy(alpha = 0.18f),
-                            0.55f to glowColor.copy(alpha = 0.05f),
-                            1.0f to glowColor.copy(alpha = 0f),
+                            0.0f to secondaryGlowColor.copy(alpha = 0.30f),
+                            0.55f to secondaryGlowColor.copy(alpha = 0.08f),
+                            1.0f to Color.Transparent,
                         ),
+                        center = Offset(size.width * 0.88f, size.height * 0.18f),
+                        radius = maxOf(size.width, size.height) * 0.65f,
+                    )
+                    val warmWhisper = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to tertiaryGlowColor.copy(alpha = 0.20f),
+                            0.65f to Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.55f, size.height * 0.0f),
+                        radius = size.width * 0.72f,
                     )
                     onDrawBehind {
-                        drawRect(brush = radial)
-                        drawRect(brush = vertical)
+                        drawRect(brush = mainGlow)
+                        drawRect(brush = sideGlow)
+                        drawRect(brush = warmWhisper)
                     }
                 },
         )
@@ -1528,17 +1538,21 @@ private fun TaskRowCard(
         },
     ) {
         Row(
-            modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // Detached vertical accent bar with true concentric circular arc(s) matching 24dp card corner
+            // Detached full-height vertical accent bar with true concentric circular arc(s) matching 24dp card corner
             val curveTop = index == 0
             val curveBottom = index == totalCount - 1
             Box(
                 modifier = Modifier
                     .width(8.dp)
-                    .height(48.dp)
+                    .fillMaxHeight()
+                    .padding(vertical = 2.dp)
                     .drawWithCache {
                         onDrawBehind {
                             val sw = 3.5.dp.toPx()
