@@ -233,3 +233,29 @@ Status: IN_PROGRESS
 
 ### Automated verification
 - PASS (same combined run above)
+
+---
+
+## P1-05 (Partial) — Calendar Universal Copy Polish
+
+Status: IN_PROGRESS
+
+### Changes
+- Verified `CalendarViewModel` and `CalendarScreen` already display `dayTasks`, `externalEvents`, and `occasions` for the selected date.
+- Updated leftover study-specific header «برنامه مطالعه این روز» to universal «برنامه‌های این روز» and tightened the empty-occasions message to «برای این روز مناسبتی ثبت نشده.».
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/feature/calendar/CalendarScreen.kt`
+
+---
+
+## P2-04 (Domain) — Actionable Weekly Reflection Engine
+
+Status: IN_PROGRESS
+
+### Changes
+- Added pure domain `WeeklyInsightEngine` + `WeeklyInsightEngineTest` producing up to 2 grounded, deterministic observations (peak 2-hour window, typical session length median, most active weekday) with strict minimum-evidence thresholds and zero fabricated scores.
+
+### Files modified
+- `core/domain/src/main/kotlin/com/pulse/domain/engine/WeeklyInsightEngine.kt` (new)
+- `core/domain/src/test/kotlin/com/pulse/domain/engine/WeeklyInsightEngineTest.kt` (new)
