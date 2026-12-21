@@ -55,6 +55,11 @@ object JalaliCalendar {
         else -> 30
     }
 
+    fun isValid(jy: Int, jm: Int, jd: Int): Boolean {
+        if (jm !in 1..12) return false
+        return jd in 1..monthLength(jy, jm)
+    }
+
     fun toLocalDate(jy: Int, jm: Int, jd: Int): LocalDate {
         val gyBase = jy + 1595
         var days = -355668 + (365 * gyBase) + ((gyBase / 33) * 8) + (((gyBase % 33) + 3) / 4) + jd +
