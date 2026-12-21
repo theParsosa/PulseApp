@@ -35,7 +35,7 @@ val appModule = module {
     single { PulseApiClient(OkHttp.create()) }
     single { DistractionTracker(androidContext()) }
     single { ErrorAttachmentStore(androidContext()) }
-    single { PulseAudioEngine() }
+    single { PulseAudioEngine(androidContext()) }
     single<DeviceCalendarRepository> { AndroidCalendarContractRepository(androidContext()) }
     single { AiKeyStore(androidContext()) }
     single { ByokAiClient(OkHttp.create()) }
