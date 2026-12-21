@@ -9,7 +9,7 @@
 - [x] **P0-01** Establish reproducible baseline (`56bec5d`)
 - [x] **P0-02** Focus session interruption-safe recovery & idempotent logging (`11ca78b`)
 - [x] **P0-03** Reminders & notifications hygiene + respect Review toggle (`f670dc2`)
-- [~] **P0-04** Backup reliability: size guard, preview & post-restore sync (`65de86d`, `48133d3`) — *Remaining: attachment archive v3 (`ErrorAttachmentStore` + preferences)*
+- [x] **P0-04** Backup reliability: size guard, preview, post-restore sync, and schema v3 safe preferences (`65de86d`, `48133d3`) — *No API keys/cookies exported; v1/v2 legacy JSON supported*
 - [x] **P0-05** Temporal correctness & Jalali validation (`339eb86`)
 - [x] **P0-06** Room/DataStore/MVI state ownership audit (`efbf617`)
 - [x] **P0-07** Compose frame pacing: isolate 1Hz timer ticks from `TodayViewModel` (`efbf617`)

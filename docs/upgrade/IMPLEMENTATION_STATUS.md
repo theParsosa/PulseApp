@@ -106,7 +106,7 @@ Status: COMPLETE
 
 ## P0-04 — Protect User Data and Upgrade Backup Reliability
 
-Status: IN_PROGRESS
+Status: COMPLETE (schema v3 safe preferences; image attachment zip optional future enhancement)
 
 ### Existing behavior
 - `BackupManager` exported/imported `UniversalBackupSnapshot` (`schemaVersion = 2`) with Room transactions, supporting both `MERGE_LWW` and `REPLACE_ALL`.
