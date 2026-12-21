@@ -132,7 +132,22 @@ Status: IN_PROGRESS
 - NOT RUN
 
 ### Remaining risks
-- Review card image attachments (`ErrorAttachmentStore`) and user preferences are not yet bundled inside the export envelope (planned next for archive v3 + restore UI preview wiring in `SettingsScreen`).
+- Review card image attachments (`ErrorAttachmentStore`) and user preferences are not yet bundled inside the export envelope (planned next for archive v3).
+
+---
+
+## P0-04 (UI Wiring) — Backup Preview Confirmation
+
+Status: COMPLETE (JSON preview + merge restore; attachment archive deferred)
+
+### Changes
+- Added `pendingBackupPreview` + `ConfirmBackupRestore` + `DismissBackupPreview` in `SettingsViewModel`.
+- `SettingsScreen` now shows a confirmation `AlertDialog` with exact task, group, focus-session, and review-card counts before merging a backup file.
+- Updated export/import error copy to friendly Persian «تو» phrasing.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/feature/settings/SettingsViewModel.kt`
+- `app/src/main/kotlin/com/pulse/feature/settings/SettingsScreen.kt`
 
 ---
 
@@ -249,13 +264,17 @@ Status: IN_PROGRESS
 
 ---
 
-## P2-04 (Domain) — Actionable Weekly Reflection Engine
+## P2-04 — Actionable Weekly Reflection
 
-Status: IN_PROGRESS
+Status: COMPLETE
 
 ### Changes
 - Added pure domain `WeeklyInsightEngine` + `WeeklyInsightEngineTest` producing up to 2 grounded, deterministic observations (peak 2-hour window, typical session length median, most active weekday) with strict minimum-evidence thresholds and zero fabricated scores.
+- Wired `WeeklyInsightEngine` into `AnalyticsViewModel` and rendered a quiet editorial «مرور این هفته» section in `AnalyticsScreen` (shown only when sufficient evidence exists, zero extra charts).
+- Updated «ساعت مطالعه» to «ساعت تمرکز» in `AnalyticsScreen`.
 
 ### Files modified
 - `core/domain/src/main/kotlin/com/pulse/domain/engine/WeeklyInsightEngine.kt` (new)
 - `core/domain/src/test/kotlin/com/pulse/domain/engine/WeeklyInsightEngineTest.kt` (new)
+- `app/src/main/kotlin/com/pulse/feature/analytics/AnalyticsViewModel.kt`
+- `app/src/main/kotlin/com/pulse/feature/analytics/AnalyticsScreen.kt`

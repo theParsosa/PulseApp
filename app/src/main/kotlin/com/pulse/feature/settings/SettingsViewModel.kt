@@ -10,6 +10,7 @@ import com.pulse.data.ai.AiKeyStore
 import com.pulse.data.ai.AiProviderConfig
 import com.pulse.data.ai.ByokAiClient
 import com.pulse.data.backup.BackupManager
+import com.pulse.data.backup.BackupStats
 import com.pulse.data.backup.RestoreMode
 import com.pulse.data.calendar.DeviceCalendarRepository
 import com.pulse.data.preferences.PulsePreferences
@@ -46,6 +47,7 @@ data class SettingsUiState(
     val isDownloadingUpdate: Boolean = false,
     val downloadProgress: Float = 0f,
     val updateStatusText: String? = null,
+    val pendingBackupPreview: Pair<Uri, BackupStats>? = null,
 )
 
 sealed interface SettingsIntent {
@@ -54,6 +56,8 @@ sealed interface SettingsIntent {
     data class ImportPlanUri(val uri: Uri) : SettingsIntent
     data class ExportBackupUri(val uri: Uri) : SettingsIntent
     data class ImportBackupUri(val uri: Uri) : SettingsIntent
+    data object ConfirmBackupRestore : SettingsIntent
+    data object DismissBackupPreview : SettingsIntent
     data class SetDemoMode(val enabled: Boolean) : SettingsIntent
     data class SetReviewBoxEnabled(val enabled: Boolean) : SettingsIntent
     data class SetFabOnRight(val onRight: Boolean) : SettingsIntent
@@ -180,21 +184,37 @@ class SettingsViewModel(
                     bm.exportJson(out)
                 }
                 if (res?.isSuccess == true) {
-                    emitEffect(SettingsEffect.ShowMessage("نسخه پشتیبان با موفقیت ذخیره شد"))
+                    emitEffect(SettingsEffect.ShowMessage("نسخه پشتیبان ذخیره شد"))
                 } else {
-                    emitEffect(SettingsEffect.ShowMessage("ذخیره نسخه پشتیبان ناموفق بود"))
+                    emitEffect(SettingsEffect.ShowMessage("ذخیره نسخه پشتیبان انجام نشد. دوباره امتحان کن"))
                 }
             }
             is SettingsIntent.ImportBackupUri -> launchGuarded {
                 val bm = backupManager ?: return@launchGuarded
-                val res = context.contentResolver.openInputStream(intent.uri)?.use { input ->
+                val preview = context.contentResolver.openInputStream(intent.uri)?.use { input ->
+                    bm.previewJson(input)
+                }
+                val stats = preview?.getOrNull()
+                if (stats != null) {
+                    updateState { copy(pendingBackupPreview = intent.uri to stats) }
+                } else {
+                    val errMsg = preview?.exceptionOrNull()?.message
+                    emitEffect(SettingsEffect.ShowMessage(errMsg ?: "فایل پشتیبان معتبر نیست"))
+                }
+            }
+            SettingsIntent.DismissBackupPreview -> updateState { copy(pendingBackupPreview = null) }
+            SettingsIntent.ConfirmBackupRestore -> launchGuarded {
+                val bm = backupManager ?: return@launchGuarded
+                val (uri, _) = state.value.pendingBackupPreview ?: return@launchGuarded
+                updateState { copy(pendingBackupPreview = null) }
+                val res = context.contentResolver.openInputStream(uri)?.use { input ->
                     bm.importJson(input, RestoreMode.MERGE_LWW)
                 }
                 val stats = res?.getOrNull()
                 if (stats != null) {
                     emitEffect(SettingsEffect.ShowMessage("${stats.itemsCount.toPersianDigits()} وظیفه از نسخه پشتیبان بازیابی شد"))
                 } else {
-                    emitEffect(SettingsEffect.ShowMessage("بازیابی نسخه پشتیبان ناموفق بود"))
+                    emitEffect(SettingsEffect.ShowMessage("بازیابی نسخه پشتیبان انجام نشد. دوباره امتحان کن"))
                 }
             }
             is SettingsIntent.SetDemoMode -> launchGuarded {

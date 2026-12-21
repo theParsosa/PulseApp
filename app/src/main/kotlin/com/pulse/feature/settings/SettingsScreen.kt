@@ -61,7 +61,9 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -154,6 +156,34 @@ fun SettingsScreen(
     }
     val backupImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.onIntent(SettingsIntent.ImportBackupUri(uri))
+    }
+
+    state.pendingBackupPreview?.let { (_, stats) ->
+        AlertDialog(
+            onDismissRequest = { viewModel.onIntent(SettingsIntent.DismissBackupPreview) },
+            title = { Text("بازیابی نسخه پشتیبان") },
+            text = {
+                Text(
+                    buildString {
+                        append("${stats.itemsCount.toPersianDigits()} وظیفه\n")
+                        append("${stats.subjectsCount.toPersianDigits()} گروه\n")
+                        append("${stats.sessionsCount.toPersianDigits()} جلسه تمرکز\n")
+                        append("${stats.errorCardsCount.toPersianDigits()} کارت مرور\n\n")
+                        append("این اطلاعات با داده‌های فعلیت ادغام می‌شه.")
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.onIntent(SettingsIntent.ConfirmBackupRestore) }) {
+                    Text("بازیابی")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.onIntent(SettingsIntent.DismissBackupPreview) }) {
+                    Text("انصراف")
+                }
+            },
+        )
     }
     val notifPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationsGranted = granted || NotificationManagerCompat.from(context).areNotificationsEnabled()
