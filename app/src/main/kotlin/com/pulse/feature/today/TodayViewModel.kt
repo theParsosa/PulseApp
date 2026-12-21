@@ -365,6 +365,22 @@ class TodayViewModel(
                 repository.deleteStudyItem(intent.itemId)
                 emitEffect(TodayEffect.ShowMessage("وظیفه حذف شد"))
             }
+            is TodayIntent.SkipOccurrence -> launchGuarded {
+                val item = repository.studyItems.first().firstOrNull { it.id == intent.itemId } ?: return@launchGuarded
+                val updated = com.pulse.domain.engine.RecurrenceEngine.skipOccurrence(item, intent.date)
+                repository.upsertStudyItem(updated)
+                emitEffect(
+                    TodayEffect.ShowUndo(
+                        "این نوبت رد شد",
+                        TodayIntent.UndoSkipOccurrence(intent.itemId, intent.date),
+                    ),
+                )
+            }
+            is TodayIntent.UndoSkipOccurrence -> launchGuarded {
+                val item = repository.studyItems.first().firstOrNull { it.id == intent.itemId } ?: return@launchGuarded
+                val restored = com.pulse.domain.engine.RecurrenceEngine.unskipOccurrence(item, intent.date)
+                repository.upsertStudyItem(restored)
+            }
             is TodayIntent.SaveSubject -> launchGuarded {
                 repository.upsertSubject(intent.subject)
             }

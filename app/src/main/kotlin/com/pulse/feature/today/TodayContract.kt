@@ -81,6 +81,8 @@ sealed interface TodayIntent {
     data class UndoItemMoves(val moves: List<Pair<String, String?>>) : TodayIntent
     data class SaveStudyItem(val item: StudyItem) : TodayIntent
     data class DeleteStudyItem(val itemId: String) : TodayIntent
+    data class SkipOccurrence(val itemId: String, val date: LocalDate) : TodayIntent
+    data class UndoSkipOccurrence(val itemId: String, val date: LocalDate) : TodayIntent
     data class SaveSubject(val subject: Subject) : TodayIntent
     data class SaveGoal(val goal: GoalEvent) : TodayIntent
     data object PullBacklogToToday : TodayIntent

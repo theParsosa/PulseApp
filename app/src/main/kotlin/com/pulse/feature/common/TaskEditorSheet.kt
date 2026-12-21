@@ -97,6 +97,7 @@ fun TaskEditorSheet(
     onSave: (StudyItem) -> Unit,
     onDuplicate: ((StudyItem) -> Unit)? = null,
     onDelete: ((String) -> Unit)? = null,
+    onSkipOccurrence: ((StudyItem) -> Unit)? = null,
     onRequestNewSubject: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -635,6 +636,16 @@ fun TaskEditorSheet(
                             Icon(Icons.Rounded.ContentCopy, contentDescription = "کپی")
                         }
                     }
+                    if (isEditing && initialItem!!.isRecurring && onSkipOccurrence != null) {
+                        TextButton(
+                            onClick = {
+                                onSkipOccurrence(initialItem)
+                                onDismiss()
+                            },
+                        ) {
+                            Text("این بار رد کن", maxLines = 1)
+                        }
+                    }
                 }
 
                 var hasSubmitted by remember { mutableStateOf(false) }
@@ -666,6 +677,9 @@ fun TaskEditorSheet(
                                 legacyTaskId = initialItem?.legacyTaskId,
                                 planId = initialItem?.planId,
                                 tags = initialItem?.tags.orEmpty(),
+                                existingSkippedDates = initialItem?.recurrence?.skippedDates.orEmpty(),
+                                existingEndDate = initialItem?.recurrence?.endDate,
+                                existingIntervalDays = initialItem?.recurrence?.intervalDays ?: 2,
                             ),
                         )
                         onDismiss()
@@ -781,21 +795,45 @@ private fun buildItemFromForm(
     legacyTaskId: Int? = null,
     planId: String? = null,
     tags: List<String> = emptyList(),
+    existingSkippedDates: Set<String> = emptySet(),
+    existingEndDate: String? = null,
+    existingIntervalDays: Int = 2,
 ): StudyItem {
     val recurrence = when (recurrenceType) {
         RecurrenceType.NONE -> null
-        RecurrenceType.DAILY -> RecurrenceRule(type = RecurrenceType.DAILY)
-        RecurrenceType.WEEKDAYS -> RecurrenceRule(type = RecurrenceType.WEEKDAYS)
-        RecurrenceType.WEEKLY -> RecurrenceRule(type = RecurrenceType.WEEKLY)
+        RecurrenceType.DAILY -> RecurrenceRule(
+            type = RecurrenceType.DAILY,
+            endDate = existingEndDate,
+            skippedDates = existingSkippedDates,
+        )
+        RecurrenceType.WEEKDAYS -> RecurrenceRule(
+            type = RecurrenceType.WEEKDAYS,
+            endDate = existingEndDate,
+            skippedDates = existingSkippedDates,
+        )
+        RecurrenceType.WEEKLY -> RecurrenceRule(
+            type = RecurrenceType.WEEKLY,
+            endDate = existingEndDate,
+            skippedDates = existingSkippedDates,
+        )
         RecurrenceType.MONTHLY -> RecurrenceRule(
             type = RecurrenceType.MONTHLY,
             dayOfMonth = monthlyDayOfMonth,
+            endDate = existingEndDate,
+            skippedDates = existingSkippedDates,
         )
         RecurrenceType.SPECIFIC_DAYS -> RecurrenceRule(
             type = RecurrenceType.SPECIFIC_DAYS,
             daysOfWeek = selectedDaysOfWeek,
+            endDate = existingEndDate,
+            skippedDates = existingSkippedDates,
         )
-        RecurrenceType.INTERVAL_DAYS -> RecurrenceRule(type = RecurrenceType.INTERVAL_DAYS, intervalDays = 2)
+        RecurrenceType.INTERVAL_DAYS -> RecurrenceRule(
+            type = RecurrenceType.INTERVAL_DAYS,
+            intervalDays = existingIntervalDays,
+            endDate = existingEndDate,
+            skippedDates = existingSkippedDates,
+        )
     }
     return StudyItem(
         id = id,

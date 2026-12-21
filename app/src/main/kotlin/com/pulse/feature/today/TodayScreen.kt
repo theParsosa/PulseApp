@@ -703,6 +703,7 @@ fun TodayScreen(
             onSave = { item -> onIntent(TodayIntent.SaveStudyItem(item)) },
             onDuplicate = { copy -> onIntent(TodayIntent.SaveStudyItem(copy)) },
             onDelete = { id -> onIntent(TodayIntent.DeleteStudyItem(id)) },
+            onSkipOccurrence = { item -> onIntent(TodayIntent.SkipOccurrence(item.id, state.selectedDate)) },
             onRequestNewSubject = { showSubjectManager = true },
         )
     }
