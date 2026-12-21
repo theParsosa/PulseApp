@@ -293,3 +293,29 @@ Status: COMPLETE
 ### Files modified
 - `app/src/main/kotlin/com/pulse/data/update/AppUpdateChecker.kt`
 - `app/src/test/kotlin/com/pulse/data/update/AppUpdateCheckerTest.kt` (new)
+
+---
+
+## P2-03 (Bug Fix & Regression) — Persian NLP Numeric Title Preservation
+
+Status: COMPLETE (partial — ambiguity UI clarification deferred)
+
+### Changes
+- Fixed a real bug where `PersianTaskNlpParser` normalized Persian digits to ASCII inside plain titles with zero extractions (`گزارش فصل ۳` → `گزارش فصل 3`).
+- Added regression tests covering numeric titles, `پس‌فردا` / `پس فردا`, `نیم ساعت`, `یک ساعت و نیم`, mixed Persian/English text, and Arabic digits (`١٥:٣٠`).
+
+### Files modified
+- `core/domain/src/main/kotlin/com/pulse/domain/text/PersianTaskNlpParser.kt`
+- `core/domain/src/test/kotlin/com/pulse/domain/text/PersianTaskNlpParserTest.kt`
+
+---
+
+## P2-05 (Partial) — BYOK & Zero-Key Context Transparency
+
+Status: IN_PROGRESS
+
+### Changes
+- Added clear, inline context-disclosure copy above the send/build action in `AiAssistantSheet`, explicitly stating that only task titles, groups, and schedule are shared — never API keys or attachments — and no action executes without approval.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/feature/ai/AiAssistantSheet.kt`

@@ -296,6 +296,16 @@ fun AiAssistantSheet(
                     )
                 }
 
+                Text(
+                    text = if (state.mode == AiAssistantMode.BYOK_DIRECT) {
+                        "فقط عنوان وظیفه‌ها، گروه‌ها و زمان‌بندی برای سرویس AI تو ارسال می‌شه؛ کلید API و پیوست‌ها هرگز ارسال نمی‌شن و هیچ تغییری بدون تأیید تو اعمال نمی‌شه."
+                    } else {
+                        "فقط خلاصه وظیفه‌ها و زمان‌بندی در پرامپت کپی می‌شه؛ هیچ تغییری بدون تأیید تو اعمال نمی‌شه."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
                 if (state.mode == AiAssistantMode.BYOK_DIRECT) {
                     Button(
                         onClick = { viewModel.onIntent(AiAssistantIntent.GenerateDirect) },
