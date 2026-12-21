@@ -1279,71 +1279,73 @@ private fun UpNextCard(
     onStartFocus: () -> Unit,
     playModifier: Modifier = Modifier,
 ) {
-    val footstepColor = MaterialTheme.colorScheme.primary
+    val cs = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .springClick(onClick = onStartFocus),
-        shape = PulseShapes.Control,
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = PulseShapes.Card,
+        color = cs.surfaceContainerHigh,
+        contentColor = cs.onSurface,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            Icon(
-                painter = androidx.compose.ui.res.painterResource(com.pulse.R.drawable.ic_walking_feet),
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.pulse.R.drawable.img_walking_steps),
                 contentDescription = null,
-                tint = footstepColor.copy(alpha = 0.11f),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(cs.primary),
+                alpha = 0.14f,
+                contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 12.dp)
-                    .size(width = 112.dp, height = 84.dp),
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
             )
             Column(
-                modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-            Column {
-                Text(
-                    text = "قدم بعدی",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = occurrence.item.title.bidiIsolate(),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val subjectTitle = occurrence.subject?.name ?: "عمومی"
-                Text(
-                    text = "$subjectTitle · ${occurrence.item.estimatedMinutes.toPersianDuration()}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (canCycle) {
-                    TextButton(
-                        onClick = onCycle,
-                        modifier = Modifier.heightIn(min = 48.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "قدم بعدی",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = cs.primary,
+                    )
+                    Text(
+                        text = occurrence.item.title.bidiIsolate(),
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val subjectTitle = occurrence.subject?.name ?: "عمومی"
+                    Text(
+                        text = "$subjectTitle · ${occurrence.item.estimatedMinutes.toPersianDuration()}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (canCycle) {
+                        TextButton(
+                            onClick = onCycle,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text("عوض کن")
+                        }
+                    }
+                    Button(
+                        onClick = onStartFocus,
+                        modifier = playModifier.heightIn(min = 48.dp),
                     ) {
-                        Text("عوض کن")
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text("شروع تمرکز")
                     }
                 }
-                Button(
-                    onClick = onStartFocus,
-                    modifier = playModifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("شروع تمرکز")
-                }
             }
-        }
         }
     }
 }
@@ -1500,8 +1502,6 @@ private fun TaskRowCard(
         priorityColor
     }
     val barColor = if (completed) tierColor.copy(alpha = 0.38f) else tierColor
-    val topStartR = if (index == 0) 24.dp else 6.dp
-    val bottomStartR = if (index == totalCount - 1) 24.dp else 6.dp
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -1527,49 +1527,19 @@ private fun TaskRowCard(
             MaterialTheme.colorScheme.surfaceContainer
         },
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawWithCache {
-                    onDrawWithContent {
-                        drawContent()
-                        val sw = 4.dp.toPx()
-                        val inset = sw * 0.5f
-                        val isRtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
-                        val rt = topStartR.toPx().coerceAtMost(size.height * 0.45f)
-                        val rb = bottomStartR.toPx().coerceAtMost(size.height * 0.45f)
-                        val path = androidx.compose.ui.graphics.Path().apply {
-                            if (isRtl) {
-                                // Hug exact top-right -> right edge -> bottom-right corner arc
-                                moveTo(size.width - rt, inset)
-                                quadraticTo(size.width - inset, inset, size.width - inset, rt)
-                                lineTo(size.width - inset, size.height - rb)
-                                quadraticTo(size.width - inset, size.height - inset, size.width - rb, size.height - inset)
-                            } else {
-                                // Hug exact top-left -> left edge -> bottom-left corner arc
-                                moveTo(rt, inset)
-                                quadraticTo(inset, inset, inset, rt)
-                                lineTo(inset, size.height - rb)
-                                quadraticTo(inset, size.height - inset, rb, size.height - inset)
-                            }
-                        }
-                        drawPath(
-                            path = path,
-                            color = barColor,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                width = sw,
-                                cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                            ),
-                        )
-                    }
-                },
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                IconButton(onClick = onToggleDone) {
+            // Clean detached vertical accent pill inset from the card edge
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(44.dp)
+                    .background(color = barColor, shape = CircleShape),
+            )
+            IconButton(onClick = onToggleDone) {
                 Icon(
                     imageVector = if (completed) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                     contentDescription = if (completed) {
@@ -1632,7 +1602,6 @@ private fun TaskRowCard(
                     )
                 }
             }
-        }
         }
     }
 }
