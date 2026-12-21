@@ -87,8 +87,10 @@ sealed interface PlanIntent {
     data class ToggleItem(val itemId: String, val occurrenceKey: String, val completed: Boolean) : PlanIntent
     data class AdvanceKanbanStatus(val itemId: String) : PlanIntent
     data class MoveItem(val itemId: String, val targetDate: String?) : PlanIntent
+    data class MoveItems(val itemIds: Set<String>, val targetDate: String?) : PlanIntent
     data object MoveOverdueToToday : PlanIntent
     data class UndoMove(val itemId: String, val previousDate: String?) : PlanIntent
+    data class UndoBatchMove(val moves: List<Pair<String, String?>>) : PlanIntent
     data class SaveItem(val item: StudyItem) : PlanIntent
     data class DeleteItem(val itemId: String) : PlanIntent
     data class SaveSubject(val subject: Subject) : PlanIntent
@@ -338,6 +340,23 @@ class PlanViewModel(
                     ),
                 )
             }
+            is PlanIntent.MoveItems -> launchGuarded {
+                if (intent.itemIds.isEmpty()) return@launchGuarded
+                val allItems = repository.studyItems.first().associateBy { it.id }
+                val moves = intent.itemIds.mapNotNull { id ->
+                    val item = allItems[id] ?: return@mapNotNull null
+                    if (item.scheduledDate == intent.targetDate) return@mapNotNull null
+                    repository.moveItemToDate(id, intent.targetDate)
+                    id to item.scheduledDate
+                }
+                if (moves.isEmpty()) return@launchGuarded
+                val targetLabel = intent.targetDate?.let {
+                    JalaliCalendar.formatShort(LocalDate.parse(it))
+                } ?: "صندوق ورودی"
+                emitEffect(
+                    PlanEffect.ShowMessage("${moves.size.toPersianDigits()} وظیفه به $targetLabel منتقل شد"),
+                )
+            }
             PlanIntent.MoveOverdueToToday -> launchGuarded {
                 val todayStr = LocalDate.now().toString()
                 val overdue = state.value.overdueItems
@@ -349,6 +368,11 @@ class PlanViewModel(
             }
             is PlanIntent.UndoMove -> launchGuarded {
                 repository.moveItemToDate(intent.itemId, intent.previousDate)
+            }
+            is PlanIntent.UndoBatchMove -> launchGuarded {
+                intent.moves.forEach { (id, prevDate) ->
+                    repository.moveItemToDate(id, prevDate)
+                }
             }
             is PlanIntent.SaveItem -> launchGuarded {
                 repository.upsertStudyItem(intent.item)
