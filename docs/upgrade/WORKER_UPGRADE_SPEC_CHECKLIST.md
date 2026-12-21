@@ -20,10 +20,10 @@
 - [~] **P1-02** Fast, forgiving task capture (`TaskEditorSheet`: added double-tap submit guard)
 - [x] **P1-03** Consistent Undo & destructive-action contract (`PlanViewModel`: `ShowBatchUndo` for batch & overdue moves; `TodayViewModel`: undo)
 - [x] **P1-04** Plan triage & batch scheduling (`5c859d4`: multi-select bar in `PlanScreen` + `UndoBatchMove`)
-- [~] **P1-05** Calendar planning surface copy polish (`be30e50`) — *Remaining: optional direct `+` add action on selected date*
-- [~] **P1-06** Focus completion safety (`893733d`: stopped silent auto-complete) — *Remaining: lightweight completion sheet + reboot recovery UI prompt*
+- [x] **P1-05** Calendar planning surface (`be30e50` + direct `+` add task on selected date)
+- [x] **P1-06** Focus completion safety (`893733d` + lightweight completion dialog in `FocusTimerScreen`) — *Remaining: reboot recovery UI sheet*
 - [x] **P1-07** Widget & Quick Tile consistency (`563be4b`: widget auto-refresh, empty state, bidi, Quick Tile resume/sync + `NextActionSelector`)
-- [ ] **P1-08** Onboarding & contextual permission friction audit
+- [x] **P1-08** Onboarding & contextual permission friction audit (skippable, optional permissions, universal friendly Persian copy)
 
 ### Phase P2 — Four High-Leverage Differentiators
 - [x] **P2-01** Capacity-aware planning & gentle backlog recovery (`da29a98`)

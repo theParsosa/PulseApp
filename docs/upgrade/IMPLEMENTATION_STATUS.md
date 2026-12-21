@@ -402,3 +402,42 @@ Status: COMPLETE (automated inspection)
 - Merged `publicDebug` manifest contains only minimal, documented permissions (`INTERNET`, `POST_NOTIFICATIONS`, `REQUEST_INSTALL_PACKAGES`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `READ_CALENDAR`, `WRITE_CALENDAR`, `PACKAGE_USAGE_STATS`, `WAKE_LOCK`, `ACCESS_NETWORK_STATE`).
 - Zero analytics SDKs, location, camera, microphone, or contacts permissions.
 - Confirmed zero hardcoded `Color(0x` values under `app/src/main/kotlin/com/pulse/feature/`.
+
+---
+
+## P1-05 — Calendar Direct Task Creation
+
+Status: COMPLETE
+
+### Changes
+- Exposed active `subjects` and added `CalendarIntent.SaveTask` in `CalendarViewModel`.
+- Always rendered the `برنامه‌های این روز` header in `CalendarScreen` with a `48dp` `+` action that opens `TaskEditorSheet` prefilled with `state.selectedDate`.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/feature/calendar/CalendarViewModel.kt`
+- `app/src/main/kotlin/com/pulse/feature/calendar/CalendarScreen.kt`
+
+---
+
+## P1-06 — Focus Completion Dialog
+
+Status: COMPLETE (reboot recovery UI sheet deferred)
+
+### Changes
+- Added a lightweight `AlertDialog` in `FocusTimerScreen` when `remainingSeconds` hits `0` («تمرکزت تموم شد» with recorded duration and linked task title), never silently completing the linked task.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/feature/today/FocusTimerScreen.kt`
+
+---
+
+## P1-08 — Onboarding Copy & Universal Example Polish
+
+Status: COMPLETE
+
+### Changes
+- Verified `WelcomeOnboardingSheet` is skippable with optional permissions (never blocks app entry).
+- Updated onboarding greeting and example to friendly universal Persian «تو» phrasing («به پالس خوش اومدی», «مرور گزارش فردا ۷ صبح», «شروع کنیم»).
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/feature/common/WelcomeOnboardingSheet.kt`
