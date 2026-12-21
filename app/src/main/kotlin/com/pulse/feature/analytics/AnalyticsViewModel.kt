@@ -13,6 +13,8 @@ import com.pulse.domain.date.JalaliCalendar
 import com.pulse.domain.engine.StudyRhythmEngine
 import com.pulse.domain.engine.StudyRhythmReport
 import com.pulse.domain.engine.UniversalPlanEngine
+import com.pulse.domain.engine.WeeklyInsightEngine
+import com.pulse.domain.engine.WeeklyReflectionSummary
 import com.pulse.domain.model.AppError
 import com.pulse.domain.model.DistractionSummary
 import com.pulse.domain.model.ItemCompletion
@@ -45,6 +47,7 @@ data class AnalyticsUiState(
     val mocks: List<MockResult> = emptyList(),
     val subjects: List<SubjectSummary> = emptyList(),
     val rhythm: StudyRhythmReport = StudyRhythmReport(),
+    val weeklyReflection: WeeklyReflectionSummary = WeeklyReflectionSummary(0, 0, 0, emptyList()),
     val todayJalaliHeader: String = JalaliCalendar.fromLocalDate(LocalDate.now()).formatLongPersian(),
     val todayDayNumber: Int? = null,
     val totalPlanDays: Int = 0,
@@ -159,6 +162,11 @@ class AnalyticsViewModel(
             completions = base.completions.values.toList(),
             sessions = base.sessions,
         )
+        val weeklyReflection = WeeklyInsightEngine.analyze(
+            sessions = base.sessions,
+            weekStart = todayDate.minusDays(6),
+            weekEnd = todayDate,
+        )
         val todayView = UniversalPlanEngine.computeDaySnapshot(
             date = todayDate,
             items = activeItems,
@@ -201,6 +209,7 @@ class AnalyticsViewModel(
             mocks = base.mocks,
             subjects = subjectSummaries,
             rhythm = rhythm,
+            weeklyReflection = weeklyReflection,
             todayJalaliHeader = JalaliCalendar.fromLocalDate(todayDate).formatLongPersian(),
             todayDayNumber = planDayIdx,
             totalPlanDays = planTotalDays,

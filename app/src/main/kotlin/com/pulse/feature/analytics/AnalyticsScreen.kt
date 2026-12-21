@@ -38,6 +38,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -65,7 +66,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pulse.domain.engine.StudyRhythmReport
+import com.pulse.domain.engine.WeeklyInsight
 import com.pulse.domain.text.bidiIsolate
+import com.pulse.domain.text.toPersianDuration
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.domain.text.toPersianDurationCompact
 import com.pulse.ui.designsystem.RollingCounter
@@ -172,11 +175,63 @@ fun AnalyticsRoute(
                             val doneHours = state.overallDoneMinutes / 60
                             val totalHours = state.overallTotalMinutes / 60
                             Text(
-                                text = "${doneHours.toPersianDigits()} از ${totalHours.toPersianDigits()} ساعت مطالعه",
+                                text = "${doneHours.toPersianDigits()} از ${totalHours.toPersianDigits()} ساعت تمرکز",
                                 style = MaterialTheme.typography.bodyMedium.tabular,
                             )
                         }
                     }
+                }
+            }
+        }
+
+        if (state.weeklyReflection.insights.isNotEmpty()) {
+            item(key = "weekly-reflection") {
+                val cs = MaterialTheme.colorScheme
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "مرور این هفته",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = cs.primary,
+                    )
+                    Text(
+                        text = "این هفته ${state.weeklyReflection.totalFocusMinutes.toPersianDuration()} تمرکز داشتی.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurface,
+                    )
+                    state.weeklyReflection.insights.forEach { insight ->
+                        val line = when (insight) {
+                            is WeeklyInsight.PeakFocusWindow ->
+                                "بیشتر تمرکزت بین ساعت ${insight.startHour.toPersianDigits()} تا ${insight.endHour.toPersianDigits()} بوده."
+                            is WeeklyInsight.TypicalSessionLength ->
+                                "مدت معمول جلسه‌هات حدود ${insight.medianMinutes.toPersianDuration()} بوده."
+                            is WeeklyInsight.MostActiveDay -> {
+                                val dayFa = when (insight.dayOfWeek) {
+                                    java.time.DayOfWeek.SATURDAY -> "شنبه"
+                                    java.time.DayOfWeek.SUNDAY -> "یکشنبه"
+                                    java.time.DayOfWeek.MONDAY -> "دوشنبه"
+                                    java.time.DayOfWeek.TUESDAY -> "سه‌شنبه"
+                                    java.time.DayOfWeek.WEDNESDAY -> "چهارشنبه"
+                                    java.time.DayOfWeek.THURSDAY -> "پنجشنبه"
+                                    java.time.DayOfWeek.FRIDAY -> "جمعه"
+                                }
+                                "پرکارترین روز هفته‌ات $dayFa بوده (${insight.totalMinutes.toPersianDuration()})."
+                            }
+                        }
+                        Text(
+                            text = "• $line",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
+                    HorizontalDivider(
+                        color = cs.outlineVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                 }
             }
         }
