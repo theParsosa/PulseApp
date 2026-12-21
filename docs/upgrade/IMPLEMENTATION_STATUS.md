@@ -278,3 +278,18 @@ Status: COMPLETE
 - `core/domain/src/test/kotlin/com/pulse/domain/engine/WeeklyInsightEngineTest.kt` (new)
 - `app/src/main/kotlin/com/pulse/feature/analytics/AnalyticsViewModel.kt`
 - `app/src/main/kotlin/com/pulse/feature/analytics/AnalyticsScreen.kt`
+
+---
+
+## RC-03 — Update Checker Reliability
+
+Status: COMPLETE
+
+### Changes
+- Filtered out pre-release builds when the installed app is a stable release in `AppUpdateChecker.checkForUpdate(...)`.
+- Cleaned up 2 non-null `ResponseBody` Kotlin warnings and updated download failure copy.
+- Added `AppUpdateCheckerTest` verifying `beta.10 > beta.9`, `1.0.0 > 1.0.0-rc.2`, `1.0.0-rc.1 > 0.9.0-beta.5`, and `-preview` suffix equality.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/data/update/AppUpdateChecker.kt`
+- `app/src/test/kotlin/com/pulse/data/update/AppUpdateCheckerTest.kt` (new)

@@ -68,13 +68,15 @@ class AppUpdateChecker(
                 if (!resp.isSuccessful) {
                     error("خطا در بررسی نسخه جدید (HTTP ${resp.code})")
                 }
-                resp.body?.string().orEmpty()
+                resp.body.string()
             }
 
+            val currentIsStable = parseVersion(currentVersion).preParts.isEmpty()
             val releases = json.decodeFromString<List<GitHubReleaseDto>>(body)
             val candidate = releases
                 .asSequence()
                 .filter { !it.draft }
+                .filter { !currentIsStable || !it.prerelease }
                 .mapNotNull { rel ->
                     val apkAsset = rel.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
                         ?: return@mapNotNull null
@@ -113,9 +115,9 @@ class AppUpdateChecker(
 
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    error("دانلود فایل به‌روزرسانی ناموفق بود (HTTP ${resp.code})")
+                    error("دانلود فایل به‌روزرسانی انجام نشد (HTTP ${resp.code})")
                 }
-                val respBody = resp.body ?: error("فایل به‌روزرسانی خالی است")
+                val respBody = resp.body
                 val totalBytes = respBody.contentLength().coerceAtLeast(1L)
                 respBody.byteStream().use { input ->
                     FileOutputStream(outFile).use { output ->
