@@ -27,7 +27,7 @@
 
 ### Phase P2 — Four High-Leverage Differentiators
 - [x] **P2-01** Capacity-aware planning & gentle backlog recovery (`da29a98`)
-- [~] **P2-02** Flexible recurring tasks (`skippedDates`, `skipOccurrence`/`unskipOccurrence` in `RecurrenceEngine` + tests) — *Remaining: «این بار رد کن» UI action*
+- [x] **P2-02** Flexible recurring tasks (`skippedDates`, `skipOccurrence`/`unskipOccurrence` + «این بار رد کن» UI action with Undo)
 - [x] **P2-03** Explainable Persian NLP (`4eb5f4f` + removable extraction chips in `TaskEditorSheet`) — *Remaining: optional ambiguity prompt for bare hours*
 - [x] **P2-04** Actionable Weekly Reflection (`0306a93`, `8bf8c4f`)
 - [~] **P2-05** BYOK context transparency (`09ce3bf`) — *Remaining: per-context toggle checkboxes if needed*
