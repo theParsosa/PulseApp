@@ -243,6 +243,7 @@ object StudyStoryGenerator {
         }
         canvas.drawCircle(iconCx, iconCy, iconCircleR, iconBgPaint)
         drawPulseLogoMark(
+            context = context,
             canvas = canvas,
             centerX = iconCx,
             centerY = iconCy,
@@ -495,39 +496,34 @@ object StudyStoryGenerator {
         return bmp
     }
 
-    /** Draws Pulse's signature ECG wave + dot logo mark centered at (centerX, centerY). */
+    /** Draws Pulse's monochrome logo mark centered at (centerX, centerY). */
     private fun drawPulseLogoMark(
+        context: Context,
         canvas: Canvas,
         centerX: Float,
         centerY: Float,
         scale: Float,
         tintArgb: Int,
     ) {
-        val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 5.5f * scale
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-            color = tintArgb
+        val drawable = androidx.core.content.ContextCompat.getDrawable(
+            context,
+            com.pulse.R.drawable.ic_pulse_logo_mono,
+        )?.mutate() ?: return
+        val w = (54f * scale)
+        val aspect = if (drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
+            drawable.intrinsicHeight.toFloat() / drawable.intrinsicWidth.toFloat()
+        } else {
+            0.52f
         }
-        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = tintArgb
-        }
-        // Coordinates normalized around (53.5, 56) from ic_launcher_monochrome.xml
-        val ox = centerX - 53.5f * scale
-        val oy = centerY - 56f * scale
-        val p = Path().apply {
-            moveTo(ox + 31f * scale, oy + 56f * scale)
-            lineTo(ox + 41f * scale, oy + 56f * scale)
-            lineTo(ox + 46.5f * scale, oy + 41f * scale)
-            lineTo(ox + 53.5f * scale, oy + 69f * scale)
-            lineTo(ox + 60.5f * scale, oy + 48f * scale)
-            lineTo(ox + 65f * scale, oy + 56f * scale)
-            lineTo(ox + 75.5f * scale, oy + 56f * scale)
-        }
-        canvas.drawPath(p, wavePaint)
-        canvas.drawCircle(ox + 76f * scale, oy + 56f * scale, 3.6f * scale, dotPaint)
+        val h = w * aspect
+        val left = (centerX - w / 2f).toInt()
+        val top = (centerY - h / 2f).toInt()
+        drawable.setBounds(left, top, (centerX + w / 2f).toInt(), (centerY + h / 2f).toInt())
+        drawable.colorFilter = android.graphics.PorterDuffColorFilter(
+            tintArgb,
+            android.graphics.PorterDuff.Mode.SRC_IN,
+        )
+        drawable.draw(canvas)
     }
 
     private fun drawRadialGlow(canvas: Canvas, cx: Float, cy: Float, radius: Float, argb: Int) {

@@ -276,11 +276,10 @@ private fun OnboardingWelcomeStep() {
         containerColor = cs.primaryContainer,
         modifier = Modifier.size(96.dp),
     ) {
-        Icon(
-            imageVector = Icons.Rounded.AutoAwesome,
-            contentDescription = null,
-            tint = cs.onPrimaryContainer,
-            modifier = Modifier.size(38.dp),
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(com.pulse.R.drawable.ic_pulse_logo_color),
+            contentDescription = "لوگوی پالس",
+            modifier = Modifier.size(62.dp),
         )
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
