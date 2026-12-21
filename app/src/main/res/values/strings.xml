@@ -16,12 +16,14 @@
     <string name="action_done">انجام شد</string>
     <string name="action_undo">بازگردانی</string>
     <string name="tile_active">تایمر فعال</string>
+    <string name="tile_paused">تمرکز متوقف</string>
     <string name="tile_start">شروع پالس</string>
-    <string name="tile_default_title">مطالعه پومودورو</string>
+    <string name="tile_default_title">جلسه تمرکز</string>
     <string name="widget_today_title">پالس امروز</string>
     <string name="widget_minutes_progress">%1$s / %2$s دقیقه</string>
     <string name="widget_days_to_exam">%1$s روز تا %2$s</string>
     <string name="widget_first_tasks">وظایف اول امروز</string>
+    <string name="widget_empty_tasks">برنامه‌ای برای امروز نداری</string>
     <string name="widget_task_item">%1$s (%2$sم)</string>
     <string name="tab_today">امروز</string>
     <string name="tab_calendar">تقویم</string>

@@ -4,8 +4,8 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.pulse.R
 import com.pulse.data.sync.PulseRepository
+import com.pulse.domain.engine.NextActionSelector
 import com.pulse.domain.engine.UniversalPlanEngine
-import com.pulse.domain.model.TaskPriority
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import java.time.LocalDate
+import java.time.LocalTime
 
 class PulseQuickTileService : TileService() {
     private val repository: PulseRepository by inject()
@@ -21,18 +22,32 @@ class PulseQuickTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
-        val active = FocusTimerService.timerState.value.isRunning
+        syncTile()
+    }
+
+    private fun syncTile(forceActive: Boolean? = null, forcePaused: Boolean? = null) {
+        val timer = FocusTimerService.timerState.value
+        val active = forceActive ?: (timer.isRunning && !timer.isPaused)
+        val paused = forcePaused ?: (timer.isRunning && timer.isPaused)
         qsTile?.apply {
             state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            label = getString(if (active) R.string.tile_active else R.string.tile_start)
+            label = getString(
+                when {
+                    active -> R.string.tile_active
+                    paused -> R.string.tile_paused
+                    else -> R.string.tile_start
+                },
+            )
             updateTile()
         }
     }
 
     override fun onClick() {
         super.onClick()
-        if (FocusTimerService.timerState.value.isRunning) {
+        val timer = FocusTimerService.timerState.value
+        if (timer.isRunning) {
             FocusTimerService.togglePause(this)
+            syncTile(forceActive = timer.isPaused, forcePaused = !timer.isPaused)
             return
         }
         scope.launch {
@@ -48,9 +63,12 @@ class PulseQuickTileService : TileService() {
                 subjects = subjects,
                 dayOverride = overrides[today.toString()],
             )
-            val next = dayView.scheduledItems
-                .firstOrNull { !it.done && it.item.priority == TaskPriority.ESSENTIAL }
-                ?: dayView.scheduledItems.firstOrNull { !it.done }
+            val next = NextActionSelector.select(
+                candidates = dayView.scheduledItems,
+                selectedDate = today,
+                today = today,
+                nowTime = LocalTime.now(),
+            ) ?: dayView.scheduledItems.firstOrNull { !it.done }
             FocusTimerService.start(
                 context = this@PulseQuickTileService,
                 taskId = next?.item?.legacyTaskId,
@@ -60,11 +78,7 @@ class PulseQuickTileService : TileService() {
                 itemId = next?.item?.id,
                 occurrenceKey = next?.occurrenceKey,
             )
-            qsTile?.apply {
-                state = Tile.STATE_ACTIVE
-                label = getString(R.string.tile_active)
-                updateTile()
-            }
+            syncTile(forceActive = true, forcePaused = false)
         }
     }
 

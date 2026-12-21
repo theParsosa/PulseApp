@@ -31,6 +31,7 @@ import com.pulse.MainActivity
 import com.pulse.R
 import com.pulse.data.sync.PulseRepository
 import com.pulse.domain.engine.UniversalPlanEngine
+import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import kotlinx.coroutines.flow.first
 import org.koin.core.component.KoinComponent
@@ -103,7 +104,7 @@ private fun SmallWidgetContent(
         if (nextGoalDays != null && !nextGoalTitle.isNullOrBlank()) {
             Spacer(GlanceModifier.height(4.dp))
             Text(
-                text = context.getString(R.string.widget_days_to_exam, nextGoalDays.toPersianDigits(), nextGoalTitle),
+                text = context.getString(R.string.widget_days_to_exam, nextGoalDays.toPersianDigits(), nextGoalTitle.bidiIsolate()),
                 style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer),
             )
         }
@@ -133,29 +134,37 @@ class PulseMediumWidget : GlanceAppWidget(), KoinComponent {
                     modifier = GlanceModifier
                         .fillMaxSize()
                         .background(GlanceTheme.colors.surface)
-                        .padding(12.dp),
+                        .padding(12.dp)
+                        .clickable(actionStartActivity<MainActivity>()),
                 ) {
                     Text(
                         text = context.getString(R.string.widget_first_tasks),
                         style = TextStyle(fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onSurface),
                     )
                     Spacer(GlanceModifier.height(6.dp))
-                    occurrences.forEach { occ ->
-                        CheckBox(
-                            checked = occ.done,
-                            onCheckedChange = actionRunCallback<ToggleTaskWidgetAction>(
-                                actionParametersOf(
-                                    ItemIdKey to occ.item.id,
-                                    OccurrenceKeyParam to occ.occurrenceKey,
-                                    DoneStateKey to !occ.done,
-                                ),
-                            ),
-                            text = context.getString(
-                                R.string.widget_task_item,
-                                occ.item.title,
-                                occ.item.estimatedMinutes.toPersianDigits(),
-                            ),
+                    if (occurrences.isEmpty()) {
+                        Text(
+                            text = context.getString(R.string.widget_empty_tasks),
+                            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant),
                         )
+                    } else {
+                        occurrences.forEach { occ ->
+                            CheckBox(
+                                checked = occ.done,
+                                onCheckedChange = actionRunCallback<ToggleTaskWidgetAction>(
+                                    actionParametersOf(
+                                        ItemIdKey to occ.item.id,
+                                        OccurrenceKeyParam to occ.occurrenceKey,
+                                        DoneStateKey to !occ.done,
+                                    ),
+                                ),
+                                text = context.getString(
+                                    R.string.widget_task_item,
+                                    occ.item.title.bidiIsolate(),
+                                    occ.item.estimatedMinutes.toPersianDigits(),
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -175,6 +184,7 @@ class ToggleTaskWidgetAction : ActionCallback, KoinComponent {
         val occKey = parameters[OccurrenceKeyParam] ?: LocalDate.now().toString()
         val done = parameters[DoneStateKey] ?: return
         repository.toggleItemCompletion(itemId, occKey, done)
+        PulseWidgetUpdater.updateAll(context)
     }
 }
 
