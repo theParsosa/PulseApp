@@ -142,4 +142,27 @@ class PersianTaskNlpParserTest {
         assertEquals("تماس با دکتر", p3.cleanTitle)
         assertEquals(today.plusDays(3), p3.scheduledDate)
     }
+
+    @Test
+    fun `preserves numeric titles and handles half-space and arabic digits`() {
+        val numericTitle = PersianTaskNlpParser.parse("گزارش فصل ۳", today)
+        assertEquals("گزارش فصل ۳", numericTitle.cleanTitle)
+        assertNull(numericTitle.scheduledDate)
+        assertNull(numericTitle.scheduledTime)
+
+        val pasFardaJoiner = PersianTaskNlpParser.parse("پس‌فردا جلسه با تیم Android", today)
+        assertEquals(today.plusDays(2), pasFardaJoiner.scheduledDate)
+        assertEquals("جلسه با تیم Android", pasFardaJoiner.cleanTitle)
+
+        val pasFardaSpace = PersianTaskNlpParser.parse("پس فردا نیم ساعت پیاده‌روی", today)
+        assertEquals(today.plusDays(2), pasFardaSpace.scheduledDate)
+        assertEquals(30, pasFardaSpace.estimatedMinutes)
+
+        val hourAndHalf = PersianTaskNlpParser.parse("مرور Kotlin Flow یک ساعت و نیم", today)
+        assertEquals(90, hourAndHalf.estimatedMinutes)
+
+        val arabicDigits = PersianTaskNlpParser.parse("جلسه فردا ١٥:٣٠", today)
+        assertEquals(today.plusDays(1), arabicDigits.scheduledDate)
+        assertEquals("15:30", arabicDigits.scheduledTime)
+    }
 }

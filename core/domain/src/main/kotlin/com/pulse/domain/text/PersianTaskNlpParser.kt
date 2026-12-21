@@ -112,7 +112,12 @@ object PersianTaskNlpParser {
         extractFuzzyTimeOfDay(state)
         extractPriority(state)
 
-        val cleaned = cleanLeftoverTitle(state.working)
+        val hasExtraction = state.date != null ||
+            state.time != null ||
+            state.minutes != null ||
+            state.priority != null ||
+            state.recurrence != null
+        val cleaned = if (hasExtraction) cleanLeftoverTitle(state.working) else trimmed
         return ParsedTaskInput(
             cleanTitle = if (cleaned.isNotEmpty()) cleaned else trimmed,
             scheduledDate = state.date,
