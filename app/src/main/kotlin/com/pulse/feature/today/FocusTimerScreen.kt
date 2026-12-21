@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
+import com.pulse.system.FocusTimerService
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionScope
@@ -130,7 +131,7 @@ fun FocusTimerScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val timer = state.timer
+    val timer by FocusTimerService.timerState.collectAsStateWithLifecycle()
     var showFinishConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
     var celebrateCount by remember { mutableIntStateOf(0) }

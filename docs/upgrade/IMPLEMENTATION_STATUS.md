@@ -133,3 +133,64 @@ Status: IN_PROGRESS
 
 ### Remaining risks
 - Review card image attachments (`ErrorAttachmentStore`) and user preferences are not yet bundled inside the export envelope (planned next for archive v3 + restore UI preview wiring in `SettingsScreen`).
+
+---
+
+## P0-05 / P0-08 — Temporal Correctness & Domain Regression Coverage
+
+Status: COMPLETE
+
+### Existing behavior
+- `RecurrenceEngine.MONTHLY` already clamped short months to `monthLength` without mutating the recurrence anchor.
+- `JalaliCalendar` already round-tripped 1404–1406 cleanly.
+
+### Changes
+- Added `JalaliCalendar.isValid(jy, jm, jd)` helper for explicit month/leap-Esfand validation.
+- Added `TemporalRegressionTest` covering Jalali leap years (1399, 1403, 1404–1406, 1408), invalid Esfand 30 / Mehr 31 rejection, day-31 monthly recurrence clamping across Mehr/Esfand/Farvardin, and contiguous Esfand→Farvardin year transitions.
+
+### Files modified
+- `core/domain/src/main/kotlin/com/pulse/domain/date/JalaliDate.kt`
+- `core/domain/src/test/kotlin/com/pulse/domain/date/TemporalRegressionTest.kt` (new)
+
+### Database changes
+- None
+
+### Automated verification
+- PASS: `./gradlew :core:domain:test --no-configuration-cache` (`BUILD SUCCESSFUL in 5s`)
+
+### Manual verification
+- NOT RUN (midnight rollover check across open app deferred to P1/Release Gate D)
+
+### Remaining risks
+- Ensure `TodayViewModel` refreshes `todayIso` automatically on midnight rollover during P1-01.
+
+---
+
+## P0-06 / P0-07 — State Ownership & Compose Frame Pacing Audit
+
+Status: COMPLETE
+
+### Existing behavior
+- `TodayViewModel` combined the raw `FocusTimerService.timerState` (which ticks once per second) into `metaFlow`, forcing `buildUiState(...)` (re-localizing all subjects/items and recomputing daily state) and recomposing `TodayScreen` every single second while focusing.
+- `FocusTimerScreen` read `state.timer` indirectly from `TodayUiState`.
+
+### Changes
+- Updated `FocusTimerScreen` to collect `FocusTimerService.timerState` directly with `collectAsStateWithLifecycle()`.
+- Updated `TodayViewModel.metaFlow` to strip `remainingSeconds` and apply `distinctUntilChanged()`, so `TodayViewModel` and `TodayScreen` only update on real timer lifecycle/phase changes — never on 1Hz countdown ticks.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/feature/today/FocusTimerScreen.kt`
+- `app/src/main/kotlin/com/pulse/feature/today/TodayViewModel.kt`
+
+### Database changes
+- None
+
+### Automated verification
+- Pending combined verification run.
+
+### Manual verification
+- NOT RUN (on-device Macrobenchmark/frame-pacing measurement deferred to Release Gate D)
+
+### Remaining risks
+- `MainActivity.kt` still observes `FocusTimerService.timerState` for the minimized floating capsule; isolating the capsule text into its own composable scope is a good follow-up during P1-06.
+- `UniversalDao` / `UserDao` currently observe full active tables cleanly via Flow; add date-bounded queries only if synthetic 10k-task profiling shows slowdown.

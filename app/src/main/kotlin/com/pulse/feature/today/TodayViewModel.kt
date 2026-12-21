@@ -31,9 +31,11 @@ import com.pulse.system.TimerServiceState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -94,7 +96,9 @@ class TodayViewModel(
             repository.dayOverridesMap,
             floorShield,
             showCompleted,
-            FocusTimerService.timerState,
+            FocusTimerService.timerState
+                .map { it.copy(remainingSeconds = 0) }
+                .distinctUntilChanged(),
         ) { plan, overrides, shield, showDone, timer ->
             MetaInputs(plan, overrides, shield, showDone, timer)
         }
