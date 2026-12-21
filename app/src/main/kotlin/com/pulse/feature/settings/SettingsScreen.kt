@@ -131,6 +131,7 @@ fun SettingsScreen(
 
     var reveal by rememberSaveable { mutableStateOf(false) }
     var showCalendarSyncSheet by remember { mutableStateOf(false) }
+    var showOnboardingReplay by remember { mutableStateOf(false) }
     var showAiSettingsSheet by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val tracker = remember(context) { DistractionTracker(context.applicationContext) }
@@ -558,13 +559,25 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.onIntent(SettingsIntent.SetReviewBoxEnabled(it)) },
                     )
                     SegmentedSwitchRow(
-                        title = "دکمه افزودن وظیفه در سمت راست",
-                        subtitle = "قرارگیری دکمه + در سمت راست یا چپ ناوبار شناور",
+                        title = if (state.settings.fabOnRight) {
+                            "دکمه افزودن وظیفه در سمت راست"
+                        } else {
+                            "دکمه افزودن وظیفه در سمت چپ"
+                        },
+                        subtitle = "برای جابه‌جایی دکمه + بین راست و چپ ضربه بزن",
                         icon = Icons.Rounded.SwapHoriz,
                         iconContainerColor = cs.secondaryContainer,
                         iconContentColor = cs.onSecondaryContainer,
                         checked = state.settings.fabOnRight,
                         onCheckedChange = { viewModel.onIntent(SettingsIntent.SetFabOnRight(it)) },
+                    )
+                    SegmentedActionRow(
+                        title = "دیدن دوباره خوشامدگویی و راه‌اندازی",
+                        subtitle = "مرور سریع معرفی و انتخاب ظاهر اولیه برنامه",
+                        icon = Icons.Rounded.AutoAwesome,
+                        iconContainerColor = cs.primaryContainer,
+                        iconContentColor = cs.onPrimaryContainer,
+                        onClick = { showOnboardingReplay = true },
                     )
                     SegmentedSwitchRow(
                         title = "حالت دمو (داده‌های نمونه)",
@@ -837,6 +850,26 @@ fun SettingsScreen(
             title = "ساعت یادآور روزانه",
             onDismiss = { showReminderTimePicker = false },
             onConfirm = { h, m -> viewModel.onIntent(SettingsIntent.SetReminderTime(h, m)) },
+        )
+    }
+
+    if (showOnboardingReplay) {
+        com.pulse.feature.common.WelcomeOnboardingSheet(
+            settings = state.settings,
+            onSetDarkMode = { viewModel.onIntent(SettingsIntent.SetDarkMode(it)) },
+            onSetAccentPreset = { viewModel.onIntent(SettingsIntent.SetAccentPreset(it)) },
+            onSetReviewBoxEnabled = { viewModel.onIntent(SettingsIntent.SetReviewBoxEnabled(it)) },
+            onSetCalendarSyncEnabled = { viewModel.onIntent(SettingsIntent.ToggleCalendarSync(it)) },
+            onStartEmpty = { showOnboardingReplay = false },
+            onCreateFirstTask = {
+                showOnboardingReplay = false
+                onBack()
+            },
+            onActivateDemo = {
+                viewModel.onIntent(SettingsIntent.SetDemoMode(true))
+                showOnboardingReplay = false
+            },
+            onDismiss = { showOnboardingReplay = false },
         )
     }
 }
