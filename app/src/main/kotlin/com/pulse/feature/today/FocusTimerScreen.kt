@@ -134,11 +134,13 @@ fun FocusTimerScreen(
     val timer by FocusTimerService.timerState.collectAsStateWithLifecycle()
     var showFinishConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
+    var showCompletedSheet by remember { mutableStateOf(false) }
     var celebrateCount by remember { mutableIntStateOf(0) }
     var prevRemaining by remember(taskId) { mutableIntStateOf(timer.remainingSeconds) }
     LaunchedEffect(timer.remainingSeconds) {
         if (timer.remainingSeconds == 0 && prevRemaining > 0) {
             celebrateCount++
+            showCompletedSheet = true
         }
         prevRemaining = timer.remainingSeconds
     }
@@ -574,6 +576,29 @@ fun FocusTimerScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showFinishConfirm = false }) { Text("ادامه جلسه") }
+            },
+        )
+    }
+
+    if (showCompletedSheet) {
+        val completedMins = (timer.totalSeconds / 60).coerceAtLeast(1)
+        AlertDialog(
+            onDismissRequest = {
+                showCompletedSheet = false
+                onBack()
+            },
+            title = { Text("تمرکزت تموم شد") },
+            text = {
+                val titlePart = if (timer.taskTitle.isNotBlank()) " · ${timer.taskTitle.bidiIsolate()}" else ""
+                Text("${completedMins.toPersianDigits()} دقیقه$titlePart\n\nاین جلسه در تاریخت ثبت شد.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showCompletedSheet = false
+                        onBack()
+                    },
+                ) { Text("بستن") }
             },
         )
     }
