@@ -350,14 +350,55 @@ Status: IN_PROGRESS
 
 ---
 
-## P1-04 (Partial) — Plan Batch Scheduling Intents
+## P1-04 — Plan Triage and Batch Scheduling
 
-Status: IN_PROGRESS
+Status: COMPLETE
 
 ### Changes
-- Added `PlanIntent.MoveItems` and `PlanIntent.UndoBatchMove` in `PlanViewModel` with single grouped feedback message.
+- Added `PlanIntent.MoveItems`, `PlanIntent.UndoBatchMove`, and `PlanEffect.ShowBatchUndo` in `PlanViewModel` (also wired for `MoveOverdueToToday`).
+- Added long-press multi-selection with contextual floating action bar («امروز» / «فردا» / انتخاب تاریخ گروهی / لغو) and `BackHandler` clearing in `PlanScreen`.
 - Saved permanent execution checklist in `docs/upgrade/WORKER_UPGRADE_SPEC_CHECKLIST.md`.
 
 ### Files modified
 - `app/src/main/kotlin/com/pulse/feature/plan/PlanViewModel.kt`
+- `app/src/main/kotlin/com/pulse/feature/plan/PlanScreen.kt`
 - `docs/upgrade/WORKER_UPGRADE_SPEC_CHECKLIST.md` (new)
+
+---
+
+## P1-07 — Widget and Quick Tile Consistency
+
+Status: COMPLETE
+
+### Changes
+- `PulseWidget.kt`: refreshed all widgets via `PulseWidgetUpdater.updateAll(context)` after `ToggleTaskWidgetAction`, added empty-state message & tap-to-open on `PulseMediumWidget`, and applied `bidiIsolate()` to dynamic task/goal titles.
+- `PulseQuickTileService.kt`: synced tile state/label on pause & resume (added `tile_paused`), reused `NextActionSelector` when launching focus from the tile, and generalized `tile_default_title` to «جلسه تمرکز».
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/widget/PulseWidget.kt`
+- `app/src/main/kotlin/com/pulse/system/PulseQuickTileService.kt`
+- `app/src/main/res/values/strings.xml`
+
+---
+
+## P2-03 (UI) — Explainable Removable NLP Extraction Chips
+
+Status: COMPLETE (optional bare-hour ambiguity prompt deferred)
+
+### Changes
+- Replaced the single NLP preview pill in `TaskEditorSheet` with a `FlowRow` of removable `FilterChip`s for extracted date, time, duration, priority, and recurrence.
+- Dismissing any chip clears that field and sets its `manual*` flag so live NLP does not re-introduce it during editing.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/feature/common/TaskEditorSheet.kt`
+
+---
+
+## RC-02 — Public Flavor Privacy & Merged Manifest Audit
+
+Status: COMPLETE (automated inspection)
+
+### Findings
+- Merged `publicDebug` manifest contains only minimal, documented permissions (`INTERNET`, `POST_NOTIFICATIONS`, `REQUEST_INSTALL_PACKAGES`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `READ_CALENDAR`, `WRITE_CALENDAR`, `PACKAGE_USAGE_STATS`, `WAKE_LOCK`, `ACCESS_NETWORK_STATE`).
+- Zero analytics SDKs, location, camera, microphone, or contacts permissions.
+- Confirmed zero hardcoded `Color(0x` values under `app/src/main/kotlin/com/pulse/feature/`.

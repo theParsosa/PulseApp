@@ -18,23 +18,23 @@
 ### Phase P1 — Core UX & Daily Flow Upgrades
 - [x] **P1-01** Today: Quiet “Next Action” (`NextActionSelector` + «عوض کن» cycling, `ded6f55`)
 - [~] **P1-02** Fast, forgiving task capture (`TaskEditorSheet`: added double-tap submit guard)
-- [ ] **P1-03** Consistent Undo & destructive-action contract audit
-- [~] **P1-04** Plan triage & batch scheduling (`PlanViewModel`: added `MoveItems` & `UndoBatchMove`) — *Remaining: multi-select UI bar in `PlanScreen`*
+- [x] **P1-03** Consistent Undo & destructive-action contract (`PlanViewModel`: `ShowBatchUndo` for batch & overdue moves; `TodayViewModel`: undo)
+- [x] **P1-04** Plan triage & batch scheduling (`5c859d4`: multi-select bar in `PlanScreen` + `UndoBatchMove`)
 - [~] **P1-05** Calendar planning surface copy polish (`be30e50`) — *Remaining: optional direct `+` add action on selected date*
 - [~] **P1-06** Focus completion safety (`893733d`: stopped silent auto-complete) — *Remaining: lightweight completion sheet + reboot recovery UI prompt*
-- [ ] **P1-07** Widget, Quick Tile & notification action consistency audit
+- [x] **P1-07** Widget & Quick Tile consistency (`563be4b`: widget auto-refresh, empty state, bidi, Quick Tile resume/sync + `NextActionSelector`)
 - [ ] **P1-08** Onboarding & contextual permission friction audit
 
 ### Phase P2 — Four High-Leverage Differentiators
 - [x] **P2-01** Capacity-aware planning & gentle backlog recovery (`da29a98`)
 - [ ] **P2-02** Flexible recurring tasks («این بار رد کن» + edit scope: single vs future)
-- [~] **P2-03** Explainable Persian NLP (`4eb5f4f`: preserved Persian digits & regression tests) — *Remaining: editable/removable extraction chips + ambiguity prompt*
+- [x] **P2-03** Explainable Persian NLP (`4eb5f4f` + removable extraction chips in `TaskEditorSheet`) — *Remaining: optional ambiguity prompt for bare hours*
 - [x] **P2-04** Actionable Weekly Reflection (`0306a93`, `8bf8c4f`)
 - [~] **P2-05** BYOK context transparency (`09ce3bf`) — *Remaining: per-context toggle checkboxes if needed*
 
 ### Release Hardening & Gates
-- [ ] **RC-01** Accessibility, RTL & 200% font-scale audit
-- [ ] **RC-02** Public flavor privacy & merged manifest audit
+- [ ] **RC-01** Accessibility, RTL & 200% font-scale audit (*0 hardcoded `Color(0x` in `feature/` confirmed*)
+- [x] **RC-02** Public flavor privacy & merged manifest audit (minimal permissions confirmed; no analytics SDKs or private integrations)
 - [x] **RC-03** Update checker semver & prerelease filtering (`6927c55`)
 
 ### Anti-Scope (Do NOT Build for v1.0)
