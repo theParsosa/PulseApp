@@ -104,6 +104,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -726,6 +727,30 @@ fun TodayScreen(
                 showBacklogSheet = false
                 if (decisions.isNotEmpty()) {
                     onIntent(TodayIntent.ApplyBacklogDecisions(decisions))
+                }
+            },
+        )
+    }
+
+    val pendingRecovery by com.pulse.system.FocusTimerService.pendingRecovery.collectAsStateWithLifecycle()
+    pendingRecovery?.let { rec ->
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val remainMins = (rec.remainingSecondsAtSave / 60).coerceAtLeast(1)
+        AlertDialog(
+            onDismissRequest = { com.pulse.system.FocusTimerService.dismissRecovery(ctx) },
+            title = { Text("یه جلسه‌ی تمرکز نیمه‌کاره داری") },
+            text = {
+                val label = rec.taskTitle.takeIf { it.isNotBlank() }?.let { "«${it.bidiIsolate()}» · " }.orEmpty()
+                Text("${label}${remainMins.toPersianDigits()} دقیقه از آخرین وضعیت مطمئن باقی مونده بود. می‌خوای ادامه‌ش بدی؟")
+            },
+            confirmButton = {
+                Button(onClick = { com.pulse.system.FocusTimerService.resumeRecovery(ctx) }) {
+                    Text("ادامه بده")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { com.pulse.system.FocusTimerService.dismissRecovery(ctx) }) {
+                    Text("نادیده بگیر")
                 }
             },
         )

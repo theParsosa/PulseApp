@@ -247,8 +247,9 @@ class FocusTimerService : Service() {
                 stopSelfCleanly()
             }
             is FocusRecoveryOutcome.RequiresUserRecovery -> {
-                // Keep snapshot durable until user explicitly continues/finishes/discards;
+                // Keep snapshot durable until user explicitly continues/discards;
                 // never silently fabricate elapsed time after reboot or clock anomaly.
+                _pendingRecovery.value = outcome.snapshot
                 stopSelf()
             }
         }
@@ -766,6 +767,30 @@ class FocusTimerService : Service() {
 
         private val _timerState = MutableStateFlow(TimerServiceState())
         val timerState: StateFlow<TimerServiceState> = _timerState.asStateFlow()
+
+        private val _pendingRecovery = MutableStateFlow<FocusSessionSnapshot?>(null)
+        val pendingRecovery: StateFlow<FocusSessionSnapshot?> = _pendingRecovery.asStateFlow()
+
+        fun resumeRecovery(context: Context) {
+            val s = _pendingRecovery.value ?: FocusTimerStore.load(context) ?: return
+            _pendingRecovery.value = null
+            val remainingMin = (s.remainingSecondsAtSave / 60).coerceAtLeast(1)
+            FocusTimerStore.clear(context)
+            start(
+                context = context,
+                taskId = s.taskId,
+                title = s.taskTitle,
+                subject = s.subject,
+                minutes = remainingMin,
+                itemId = s.itemId,
+                occurrenceKey = s.occurrenceKey,
+            )
+        }
+
+        fun dismissRecovery(context: Context) {
+            _pendingRecovery.value = null
+            FocusTimerStore.clear(context)
+        }
 
         fun start(
             context: Context,
