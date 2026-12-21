@@ -65,4 +65,26 @@ class TemporalRegressionTest {
         val nowruz1404 = JalaliCalendar.toLocalDate(1404, 1, 1)
         assertEquals(lastLeap.plusDays(1), nowruz1404)
     }
+
+    @Test
+    fun `skipOccurrence hides only skipped date without altering series anchor`() {
+        val start = LocalDate.of(2026, 6, 1)
+        val item = StudyItem(
+            id = "daily-1",
+            title = "پیاده‌روی",
+            scheduledDate = start.toString(),
+            recurrence = RecurrenceRule(type = RecurrenceType.DAILY),
+        )
+        val skippedDay = start.plusDays(2)
+        val afterSkip = RecurrenceEngine.skipOccurrence(item, skippedDay)
+
+        assertEquals(start.toString(), afterSkip.scheduledDate)
+        assertTrue(RecurrenceEngine.occursOn(afterSkip, start))
+        assertTrue(RecurrenceEngine.occursOn(afterSkip, start.plusDays(1)))
+        assertFalse(RecurrenceEngine.occursOn(afterSkip, skippedDay))
+        assertTrue(RecurrenceEngine.occursOn(afterSkip, start.plusDays(3)))
+
+        val restored = RecurrenceEngine.unskipOccurrence(afterSkip, skippedDay)
+        assertTrue(RecurrenceEngine.occursOn(restored, skippedDay))
+    }
 }

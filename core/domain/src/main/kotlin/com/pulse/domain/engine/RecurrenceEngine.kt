@@ -29,6 +29,7 @@ object RecurrenceEngine {
             val end = runCatching { LocalDate.parse(rule.endDate) }.getOrNull()
             if (end != null && date.isAfter(end)) return false
         }
+        if (date.toString() in rule.skippedDates) return false
         return when (rule.type) {
             RecurrenceType.NONE -> item.scheduledDate == date.toString()
             RecurrenceType.DAILY -> true
@@ -50,4 +51,22 @@ object RecurrenceEngine {
 
     fun occurrenceKey(item: StudyItem, date: LocalDate): String =
         if (item.isRecurring) date.toString() else ItemCompletion.ONCE
+
+    /** Returns a copy of [item] with [date] skipped without altering the series anchor. */
+    fun skipOccurrence(item: StudyItem, date: LocalDate): StudyItem {
+        val rule = item.recurrence ?: return item
+        if (rule.type == RecurrenceType.NONE) return item
+        return item.copy(
+            recurrence = rule.copy(skippedDates = rule.skippedDates + date.toString()),
+        )
+    }
+
+    /** Reverses [skipOccurrence] for [date]. */
+    fun unskipOccurrence(item: StudyItem, date: LocalDate): StudyItem {
+        val rule = item.recurrence ?: return item
+        if (date.toString() !in rule.skippedDates) return item
+        return item.copy(
+            recurrence = rule.copy(skippedDates = rule.skippedDates - date.toString()),
+        )
+    }
 }

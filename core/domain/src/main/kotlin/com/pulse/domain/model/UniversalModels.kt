@@ -67,6 +67,7 @@ data class RecurrenceRule(
     val intervalDays: Int = 1,
     val dayOfMonth: Int? = null,
     val endDate: String? = null,
+    val skippedDates: Set<String> = emptySet(),
 )
 
 @Serializable
