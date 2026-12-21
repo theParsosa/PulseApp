@@ -194,3 +194,42 @@ Status: COMPLETE
 ### Remaining risks
 - `MainActivity.kt` still observes `FocusTimerService.timerState` for the minimized floating capsule; isolating the capsule text into its own composable scope is a good follow-up during P1-06.
 - `UniversalDao` / `UserDao` currently observe full active tables cleanly via Flow; add date-bounded queries only if synthetic 10k-task profiling shows slowdown.
+
+---
+
+## P1-01 — Today: Introduce a Quiet “Next Action”
+
+Status: COMPLETE
+
+### Existing behavior
+- `TodayViewModel` selected `visibleOccurrences.firstOrNull { !it.done }` regardless of whether the user was viewing today or another day, and `UpNextCard` showed «قدم بعدی پیشنهادی» with no way to cycle.
+
+### Changes
+- Added pure domain `NextActionSelector` + `NextActionSelectorTest` (hides recommendation on non-today dates, excludes completed/deleted/archived and future-timed tasks, orders timed-ready → priority → sortOrder → createdAt → id, and supports safe cycling).
+- Wired `nextActionCycleIndex` (reset on date/filter change) and `TodayIntent.CycleNextAction` in `TodayViewModel`.
+- Updated `UpNextCard` copy to «قدم بعدی», added «عوض کن» (`TextButton`, `48dp` min height) when multiple eligible tasks exist, and updated the primary button to «شروع تمرکز» (`48dp`).
+
+### Files modified
+- `core/domain/src/main/kotlin/com/pulse/domain/engine/NextActionSelector.kt` (new)
+- `core/domain/src/test/kotlin/com/pulse/domain/engine/NextActionSelectorTest.kt` (new)
+- `app/src/main/kotlin/com/pulse/feature/today/TodayContract.kt`
+- `app/src/main/kotlin/com/pulse/feature/today/TodayViewModel.kt`
+- `app/src/main/kotlin/com/pulse/feature/today/TodayScreen.kt`
+
+### Automated verification
+- PASS: `./gradlew :core:domain:test :app:testPublicDebugUnitTest :app:lintPublicDebug --no-configuration-cache` (`BUILD SUCCESSFUL in 1m 36s`)
+
+---
+
+## P1-06 (Partial) — Focus Completion Safety
+
+Status: IN_PROGRESS
+
+### Changes
+- Removed silent auto-completion of linked tasks when a non-Pomodoro focus timer finishes in `FocusTimerService.finishAndLog()`. Completing a focus timer now records focus history without silently checking off the user's task.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/system/FocusTimerService.kt`
+
+### Automated verification
+- PASS (same combined run above)

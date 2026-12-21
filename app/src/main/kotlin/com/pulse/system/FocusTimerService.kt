@@ -596,14 +596,6 @@ class FocusTimerService : Service() {
                         itemId = cur.itemId,
                     )
                 )
-                val targetItemId = cur.itemId ?: cur.taskId?.let { "plan_$it" }
-                if (targetItemId != null && !cur.isPomodoroMode) {
-                    repository.toggleItemCompletion(
-                        itemId = targetItemId,
-                        occurrenceKey = cur.occurrenceKey ?: LocalDate.now().toString(),
-                        completed = true,
-                    )
-                }
             }
             stopSelfCleanly()
         }
