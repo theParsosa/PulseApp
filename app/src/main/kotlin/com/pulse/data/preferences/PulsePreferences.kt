@@ -23,7 +23,7 @@ data class PulseSettings(
     val oledBlack: Boolean = false,
     val dynamicColor: Boolean = false, // Pastel M3 default
     val calmMotion: Boolean = false,
-    val accentPreset: String = "lavender",
+    val accentPreset: String = "pulse",
     val soundEffectsEnabled: Boolean = true,
     val ambientNoiseMode: String = "off", // off | brown | white | rain | wind
     val finishBellStyle: String = "chime", // chime | bell | ping
@@ -97,7 +97,7 @@ class PulsePreferences(private val context: Context) {
             oledBlack = prefs[Keys.OLED_BLACK] ?: false,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             calmMotion = prefs[Keys.CALM_MOTION] ?: false,
-            accentPreset = prefs[Keys.ACCENT_PRESET] ?: "lavender",
+            accentPreset = prefs[Keys.ACCENT_PRESET] ?: "pulse",
             soundEffectsEnabled = prefs[Keys.SOUND_EFFECTS] ?: true,
             ambientNoiseMode = prefs[Keys.AMBIENT_NOISE] ?: "off",
             finishBellStyle = prefs[Keys.FINISH_BELL_STYLE] ?: "chime",

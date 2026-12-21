@@ -1532,35 +1532,59 @@ private fun TaskRowCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // Detached vertical accent bar with subtle concentric outer corner curve(s)
+            // Detached vertical accent bar with true concentric circular arc(s) matching 24dp card corner
             val curveTop = index == 0
             val curveBottom = index == totalCount - 1
             Box(
                 modifier = Modifier
-                    .width(10.dp)
-                    .height(50.dp)
+                    .width(8.dp)
+                    .height(48.dp)
                     .drawWithCache {
                         onDrawBehind {
-                            val sw = 4.dp.toPx()
+                            val sw = 3.5.dp.toPx()
                             val isRtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
-                            val edgeX = if (isRtl) size.width - sw * 0.5f else sw * 0.5f
-                            val inwardDir = if (isRtl) -1f else 1f
-                            val curveSpan = 5.5.dp.toPx()
-                            val curveHeight = 9.dp.toPx()
+                            val outerX = if (isRtl) size.width - sw * 0.5f else sw * 0.5f
+                            val arcR = 16.dp.toPx() // 24dp outer corner - 8dp inset
                             val topY = sw * 0.5f
                             val bottomY = size.height - sw * 0.5f
                             val path = androidx.compose.ui.graphics.Path().apply {
                                 if (curveTop) {
-                                    moveTo(edgeX + inwardDir * curveSpan, topY)
-                                    quadraticTo(edgeX, topY, edgeX, topY + curveHeight)
+                                    // True circular arc centered concentric with the outer rounded corner
+                                    val arcLeft = if (isRtl) outerX - arcR * 2f else outerX
+                                    val startDeg = if (isRtl) -28f else -152f
+                                    val sweepDeg = if (isRtl) 28f else -28f
+                                    arcTo(
+                                        rect = androidx.compose.ui.geometry.Rect(
+                                            left = arcLeft,
+                                            top = topY,
+                                            right = arcLeft + arcR * 2f,
+                                            bottom = topY + arcR * 2f,
+                                        ),
+                                        startAngleDegrees = startDeg,
+                                        sweepAngleDegrees = sweepDeg,
+                                        forceMoveTo = true,
+                                    )
                                 } else {
-                                    moveTo(edgeX, topY)
+                                    moveTo(outerX, topY)
                                 }
                                 if (curveBottom) {
-                                    lineTo(edgeX, bottomY - curveHeight)
-                                    quadraticTo(edgeX, bottomY, edgeX + inwardDir * curveSpan, bottomY)
+                                    val arcLeft = if (isRtl) outerX - arcR * 2f else outerX
+                                    val startDeg = if (isRtl) 0f else 180f
+                                    val sweepDeg = if (isRtl) 28f else -28f
+                                    lineTo(outerX, bottomY - arcR)
+                                    arcTo(
+                                        rect = androidx.compose.ui.geometry.Rect(
+                                            left = arcLeft,
+                                            top = bottomY - arcR * 2f,
+                                            right = arcLeft + arcR * 2f,
+                                            bottom = bottomY,
+                                        ),
+                                        startAngleDegrees = startDeg,
+                                        sweepAngleDegrees = sweepDeg,
+                                        forceMoveTo = false,
+                                    )
                                 } else {
-                                    lineTo(edgeX, bottomY)
+                                    lineTo(outerX, bottomY)
                                 }
                             }
                             drawPath(

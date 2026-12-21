@@ -34,6 +34,61 @@ data class PulseAccentPreset(
     val dark: ColorScheme,
 )
 
+// Signature Pulse Brand Palette (derived from logo: Violet / Teal / Coral-Amber)
+private val PulseBrandLightColors = lightColorScheme(
+    primary = Color(0xFF6E3BC2),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFECDCFF),
+    onPrimaryContainer = Color(0xFF250059),
+    secondary = Color(0xFF0E7C73),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFBCEFE8),
+    onSecondaryContainer = Color(0xFF00201D),
+    tertiary = Color(0xFFCC4B2A),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFDBCF),
+    onTertiaryContainer = Color(0xFF3A0A00),
+    background = Color(0xFFFCFAFF),
+    onBackground = Color(0xFF1B1922),
+    surface = Color(0xFFFCFAFF),
+    onSurface = Color(0xFF1B1922),
+    surfaceVariant = Color(0xFFE8E1F0),
+    onSurfaceVariant = Color(0xFF4A4453),
+    surfaceContainerLow = Color(0xFFF6F2FC),
+    surfaceContainer = Color(0xFFF0EBF8),
+    surfaceContainerHigh = Color(0xFFEAE4F3),
+    surfaceContainerHighest = Color(0xFFE4DDEE),
+    outline = Color(0xFF7B7485),
+    outlineVariant = Color(0xFFCBC3D6),
+)
+
+private val PulseBrandDarkColors = darkColorScheme(
+    primary = Color(0xFFD4BBFF),
+    onPrimary = Color(0xFF3C008B),
+    primaryContainer = Color(0xFF5421A6),
+    onPrimaryContainer = Color(0xFFECDCFF),
+    secondary = Color(0xFF67DCD0),
+    onSecondary = Color(0xFF003733),
+    secondaryContainer = Color(0xFF00504A),
+    onSecondaryContainer = Color(0xFFBCEFE8),
+    tertiary = Color(0xFFFFB49C),
+    onTertiary = Color(0xFF5E1702),
+    tertiaryContainer = Color(0xFF832A0F),
+    onTertiaryContainer = Color(0xFFFFDBCF),
+    background = Color(0xFF12101A),
+    onBackground = Color(0xFFE7E1EE),
+    surface = Color(0xFF12101A),
+    onSurface = Color(0xFFE7E1EE),
+    surfaceVariant = Color(0xFF4A4453),
+    onSurfaceVariant = Color(0xFFCBC3D6),
+    surfaceContainerLow = Color(0xFF1A1723),
+    surfaceContainer = Color(0xFF1F1C29),
+    surfaceContainerHigh = Color(0xFF292535),
+    surfaceContainerHighest = Color(0xFF342F42),
+    outline = Color(0xFF958DA0),
+    outlineVariant = Color(0xFF4A4453),
+)
+
 // Default Soft Pastel M3 Palette (Lavender / Sage / Peach)
 private val PastelLightColors = lightColorScheme(
     primary = Color(0xFF6750A4),
@@ -420,6 +475,7 @@ private val WarmPaperDarkColors = darkColorScheme(
 )
 
 val PulseAccentPresets: List<PulseAccentPreset> = listOf(
+    PulseAccentPreset("pulse", "پالس (لوگو)", Color(0xFF6E3BC2), Color(0xFFD4BBFF), PulseBrandLightColors, PulseBrandDarkColors),
     PulseAccentPreset("lavender", "یاسی آرام", Color(0xFF6750A4), Color(0xFFCDBCFF), PastelLightColors, PastelDarkColors),
     PulseAccentPreset("warm_paper", "کاغذ گرم", Color(0xFFB45235), Color(0xFFD9957E), WarmPaperLightColors, WarmPaperDarkColors),
     PulseAccentPreset("iris", "نیلی زد", Color(0xFF5646D6), Color(0xFFC7BFFF), IrisLightColors, IrisDarkColors),
@@ -491,8 +547,8 @@ private fun rememberAnimatedColorScheme(
 }
 
 val LocalCalmMotion = staticCompositionLocalOf { false }
-val LocalPulseLightColorScheme = staticCompositionLocalOf { PastelLightColors }
-val LocalPulseDarkColorScheme = staticCompositionLocalOf { PastelDarkColors }
+val LocalPulseLightColorScheme = staticCompositionLocalOf { PulseBrandLightColors }
+val LocalPulseDarkColorScheme = staticCompositionLocalOf { PulseBrandDarkColors }
 
 @Composable
 fun PulseTheme(
@@ -500,7 +556,7 @@ fun PulseTheme(
     oledBlack: Boolean = false,
     dynamicColor: Boolean = false,
     calmMotion: Boolean = false,
-    accentPreset: String = "lavender",
+    accentPreset: String = "pulse",
     content: @Composable () -> Unit,
 ) {
     val isDark = when (darkMode) {
