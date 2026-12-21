@@ -253,7 +253,7 @@ fun WelcomeOnboardingSheet(
                                 shape = CircleShape,
                             ) {
                                 Text(
-                                    text = if (pagerState.currentPage == 0) "شروع شخصی‌سازی" else "مرحله بعد",
+                                    text = if (pagerState.currentPage == 0) "شروع کنیم" else "مرحله بعد",
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                             }
@@ -284,16 +284,16 @@ private fun OnboardingWelcomeStep() {
         )
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("به پالس خوش آمدید", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("به پالس خوش اومدی", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            text = "دستیار آرام و هوشمند برای نظم روزانه، تمرکز و پیگیری برنامه‌ها",
+            text = "کارهات رو مرتب کن، روی چیزی که مهمه تمرکز کن.",
             style = MaterialTheme.typography.bodyMedium,
             color = cs.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        OnboardingCardRow(0, 3, Icons.Rounded.AddTask, "ثبت هوشمند با زبان محاوره‌ای", "بنویس «شیمی فردا ۷ صبح» تا خودش زمان و تاریخ را بچیند")
+        OnboardingCardRow(0, 3, Icons.Rounded.AddTask, "ثبت هوشمند با زبان محاوره‌ای", "بنویس «مرور گزارش فردا ۷ صبح» تا خودش زمان و تاریخ رو بچینه")
         OnboardingCardRow(1, 3, Icons.Rounded.CalendarMonth, "تقویم سه‌گانه و مناسبت‌ها", "شمسی، میلادی و قمری کنار رویدادهای تقویم گوشی")
         OnboardingCardRow(2, 3, Icons.Rounded.Timer, "تایمر تمرکز و پومودورو", "کار با آرامش، صداهای محیطی و آمار دقیق")
     }
