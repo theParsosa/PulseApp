@@ -214,4 +214,27 @@ class PulsePreferences(private val context: Context) {
     suspend fun setFabOnRight(onRight: Boolean) {
         context.dataStore.edit { it[Keys.FAB_ON_RIGHT] = onRight }
     }
+
+    /** Restores safe, non-secret user preferences from a backup snapshot in a single edit. */
+    suspend fun applyBackupPreferences(p: com.pulse.domain.engine.BackupPreferences) {
+        context.dataStore.edit {
+            it[Keys.DARK_MODE] = p.darkMode
+            it[Keys.OLED_BLACK] = p.oledBlack
+            it[Keys.DYNAMIC_COLOR] = p.dynamicColor
+            it[Keys.CALM_MOTION] = p.calmMotion
+            it[Keys.ACCENT_PRESET] = p.accentPreset
+            it[Keys.SOUND_EFFECTS] = p.soundEffectsEnabled
+            it[Keys.AMBIENT_NOISE] = p.ambientNoiseMode
+            it[Keys.FINISH_BELL_STYLE] = p.finishBellStyle
+            it[Keys.FLOOR_SHIELD] = p.floorShieldDefault
+            it[Keys.REMINDER_ENABLED] = p.reminderEnabled
+            it[Keys.REMINDER_HOUR] = p.reminderHour.coerceIn(0, 23)
+            it[Keys.REMINDER_MINUTE] = p.reminderMinute.coerceIn(0, 59)
+            if (p.enabledOccasionCategories.isNotEmpty()) {
+                it[Keys.ENABLED_OCCASION_CATEGORIES] = p.enabledOccasionCategories
+            }
+            it[Keys.REVIEW_BOX_ENABLED] = p.reviewBoxEnabled
+            it[Keys.FAB_ON_RIGHT] = p.fabOnRight
+        }
+    }
 }

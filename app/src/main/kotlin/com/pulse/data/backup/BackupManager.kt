@@ -6,6 +6,8 @@ import com.pulse.data.database.PulseDatabaseHolder
 import com.pulse.data.database.toDomain
 import com.pulse.data.database.toEntity
 import com.pulse.data.preferences.PulsePreferences
+import com.pulse.data.preferences.PulseSettings
+import com.pulse.domain.engine.BackupPreferences
 import com.pulse.domain.engine.StateMergeEngine
 import com.pulse.domain.engine.UniversalBackupSnapshot
 import com.pulse.system.StudyReminderScheduler
@@ -85,6 +87,10 @@ class BackupManager(
                     clearExisting = clear,
                 )
             }
+            // Restore safe non-secret preferences before reconciling external surfaces.
+            incoming.preferences?.let { bp ->
+                runCatching { prefs?.applyBackupPreferences(bp) }
+            }
             // Reconcile external surfaces after transactional restore succeeds.
             context?.let { ctx ->
                 runCatching { PulseWidgetUpdater.updateAll(ctx) }
@@ -113,7 +119,7 @@ class BackupManager(
             String(buffer, 0, total, Charsets.UTF_8)
         }
         val incoming = json.decodeFromString<UniversalBackupSnapshot>(raw)
-        require(incoming.schemaVersion in 1..2) {
+        require(incoming.schemaVersion in 1..3) {
             "نسخه فایل پشتیبان (${incoming.schemaVersion}) پشتیبانی نمی‌شه."
         }
         return incoming
@@ -126,8 +132,9 @@ class BackupManager(
     private suspend fun readSnapshot(db: com.pulse.data.database.PulseDatabase): UniversalBackupSnapshot {
         val uDao = db.universalDao()
         val userDao = db.userDao()
+        val exportedPrefs = prefs?.settings?.first()?.toBackupPreferences()
         return UniversalBackupSnapshot(
-            schemaVersion = 2,
+            schemaVersion = 3,
             exportedAt = System.currentTimeMillis(),
             subjects = uDao.getAllSubjects().associate { it.id to it.toDomain() },
             studyPlans = uDao.getAllStudyPlans().associate { it.id to it.toDomain() },
@@ -140,8 +147,27 @@ class BackupManager(
             studySessions = userDao.getAllStudySessions().associate { it.id to it.toDomain() },
             errorCards = userDao.getAllErrorCards().associate { it.id to it.toDomain() },
             mockResults = userDao.getAllMockResults().associate { it.id to it.toDomain() },
+            preferences = exportedPrefs,
         )
     }
+
+    private fun PulseSettings.toBackupPreferences() = BackupPreferences(
+        darkMode = darkMode,
+        oledBlack = oledBlack,
+        dynamicColor = dynamicColor,
+        calmMotion = calmMotion,
+        accentPreset = accentPreset,
+        soundEffectsEnabled = soundEffectsEnabled,
+        ambientNoiseMode = ambientNoiseMode,
+        finishBellStyle = finishBellStyle,
+        floorShieldDefault = floorShieldDefault,
+        reminderEnabled = reminderEnabled,
+        reminderHour = reminderHour,
+        reminderMinute = reminderMinute,
+        enabledOccasionCategories = enabledOccasionCategories,
+        reviewBoxEnabled = reviewBoxEnabled,
+        fabOnRight = fabOnRight,
+    )
 
     private fun UniversalBackupSnapshot.toStats() = BackupStats(
         subjectsCount = subjects.values.count { it.deletedAt == null },

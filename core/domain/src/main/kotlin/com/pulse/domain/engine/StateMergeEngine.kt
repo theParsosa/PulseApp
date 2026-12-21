@@ -13,8 +13,27 @@ import com.pulse.domain.model.TaskProgress
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class BackupPreferences(
+    val darkMode: String = "system",
+    val oledBlack: Boolean = false,
+    val dynamicColor: Boolean = false,
+    val calmMotion: Boolean = false,
+    val accentPreset: String = "lavender",
+    val soundEffectsEnabled: Boolean = true,
+    val ambientNoiseMode: String = "off",
+    val finishBellStyle: String = "chime",
+    val floorShieldDefault: Boolean = false,
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int = 21,
+    val reminderMinute: Int = 0,
+    val enabledOccasionCategories: Set<String> = emptySet(),
+    val reviewBoxEnabled: Boolean = false,
+    val fabOnRight: Boolean = true,
+)
+
+@Serializable
 data class UniversalBackupSnapshot(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val exportedAt: Long = 0L,
     val subjects: Map<String, Subject> = emptyMap(),
     val studyPlans: Map<String, StudyPlan> = emptyMap(),
@@ -25,6 +44,7 @@ data class UniversalBackupSnapshot(
     val studySessions: Map<String, StudySession> = emptyMap(),
     val errorCards: Map<String, ErrorCard> = emptyMap(),
     val mockResults: Map<String, MockResult> = emptyMap(),
+    val preferences: BackupPreferences? = null,
 )
 
 @Serializable
