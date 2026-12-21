@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pulse.domain.date.JalaliCalendar
 import com.pulse.domain.engine.ResolvedStudyOccurrence
+import com.pulse.domain.engine.SmartBacklogPlanner
 import com.pulse.domain.text.bidiIsolate
 import com.pulse.domain.text.toPersianDigits
 import com.pulse.domain.text.toPersianDurationCompact
@@ -112,6 +113,36 @@ fun BacklogRecoverySheet(
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
+                }
+            }
+
+            if (overdueOccurrences.size > 1) {
+                var selectedCap by remember { mutableStateOf<Int?>(null) }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "برای امروز چقدر وقت داری؟",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(60 to "۱ ساعت", 120 to "۲ ساعت", 240 to "۴ ساعت").forEach { (mins, label) ->
+                            FilterChip(
+                                selected = selectedCap == mins,
+                                onClick = {
+                                    selectedCap = mins
+                                    val plan = SmartBacklogPlanner.distributeUniversal(
+                                        items = overdueOccurrences,
+                                        todayDate = today,
+                                        todayCapacityMinutes = mins,
+                                    )
+                                    plan.forEach { (id, targetIso) ->
+                                        choices[id] = UniversalTaskChoice.MoveTo(targetIso)
+                                    }
+                                },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
                 }
             }
 

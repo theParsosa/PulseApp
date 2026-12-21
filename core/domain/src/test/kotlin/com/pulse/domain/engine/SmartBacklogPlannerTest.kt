@@ -44,4 +44,36 @@ class SmartBacklogPlannerTest {
         assertEquals("2026-12-10", recs[1].recommendedDate)
         assertEquals(BacklogFit.CLEAN, recs[1].fit)
     }
+
+    @Test
+    fun `distributeUniversal respects today capacity and priority order`() {
+        val today = LocalDate.of(2026, 12, 21)
+        fun occ(id: String, min: Int, priority: com.pulse.domain.model.TaskPriority) = ResolvedStudyOccurrence(
+            item = com.pulse.domain.model.StudyItem(
+                id = id,
+                title = "Task $id",
+                estimatedMinutes = min,
+                priority = priority,
+            ),
+            subject = null,
+            occurrenceDate = today.toString(),
+            occurrenceKey = "ONCE",
+            done = false,
+            actualMinutes = 0,
+        )
+
+        val items = listOf(
+            occ("low", 45, com.pulse.domain.model.TaskPriority.P4),
+            occ("p1", 45, com.pulse.domain.model.TaskPriority.P1),
+            occ("p2", 45, com.pulse.domain.model.TaskPriority.P2),
+        )
+        val result = SmartBacklogPlanner.distributeUniversal(
+            items = items,
+            todayDate = today,
+            todayCapacityMinutes = 60,
+        )
+        assertEquals(today.toString(), result["p1"])
+        assertEquals(today.plusDays(1).toString(), result["p2"])
+        assertEquals(today.plusDays(1).toString(), result["low"])
+    }
 }

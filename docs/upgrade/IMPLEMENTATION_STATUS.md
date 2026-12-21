@@ -319,3 +319,19 @@ Status: IN_PROGRESS
 
 ### Files modified
 - `app/src/main/kotlin/com/pulse/feature/ai/AiAssistantSheet.kt`
+
+---
+
+## P2-01 — Capacity-Aware Planning and Gentle Backlog Recovery
+
+Status: COMPLETE
+
+### Changes
+- Added pure domain `SmartBacklogPlanner.distributeUniversal(...)` (fills today up to user-chosen capacity ranked by priority → sortOrder → id, then gently distributes overflow across a bounded 7-day window without moving anything automatically).
+- Added unit test verifying priority-ordered capacity distribution in `SmartBacklogPlannerTest`.
+- Added optional «برای امروز چقدر وقت داری؟» chips (`۱ ساعت` / `۲ ساعت` / `۴ ساعت`) inside `BacklogRecoverySheet` so users preview the split before explicitly tapping apply.
+
+### Files modified
+- `core/domain/src/main/kotlin/com/pulse/domain/engine/SmartBacklogPlanner.kt`
+- `core/domain/src/test/kotlin/com/pulse/domain/engine/SmartBacklogPlannerTest.kt`
+- `app/src/main/kotlin/com/pulse/feature/today/BacklogRecoverySheet.kt`

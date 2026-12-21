@@ -119,4 +119,54 @@ object SmartBacklogPlanner {
         }
         return results
     }
+
+    /**
+     * Capacity-aware deterministic distribution for universal overdue items.
+     * Fills [todayDate] up to [todayCapacityMinutes] by priority -> sortOrder -> id,
+     * then spills remaining items into upcoming days (bounded to 7 days).
+     * Tasks with unknown/zero duration remain on [todayDate] without inflating load.
+     */
+    fun distributeUniversal(
+        items: List<ResolvedStudyOccurrence>,
+        todayDate: LocalDate,
+        todayCapacityMinutes: Int,
+        futureDayCapacityMinutes: Int = 180,
+    ): Map<String, String> {
+        if (items.isEmpty()) return emptyMap()
+        val safeTodayCap = todayCapacityMinutes.coerceAtLeast(0)
+        val safeFutureCap = futureDayCapacityMinutes.coerceAtLeast(60)
+        val maxWindowDays = 7
+
+        val ranked = items.sortedWith(
+            compareBy<ResolvedStudyOccurrence> { it.item.priority.ordinal }
+                .thenBy { it.item.sortOrder }
+                .thenBy { it.item.id },
+        )
+
+        val loadByDayOffset = IntArray(maxWindowDays) { 0 }
+        val assignments = LinkedHashMap<String, String>(ranked.size)
+
+        for (occ in ranked) {
+            val mins = occ.item.estimatedMinutes.coerceAtLeast(0)
+            if (mins == 0) {
+                assignments[occ.item.id] = todayDate.toString()
+                continue
+            }
+            var chosenOffset = -1
+            for (offset in 0 until maxWindowDays) {
+                val cap = if (offset == 0) safeTodayCap else safeFutureCap
+                if (loadByDayOffset[offset] + mins <= cap) {
+                    chosenOffset = offset
+                    break
+                }
+            }
+            if (chosenOffset == -1) {
+                // Pick the least-loaded day in the bounded 7-day window.
+                chosenOffset = (1 until maxWindowDays).minByOrNull { loadByDayOffset[it] } ?: 0
+            }
+            loadByDayOffset[chosenOffset] += mins
+            assignments[occ.item.id] = todayDate.plusDays(chosenOffset.toLong()).toString()
+        }
+        return assignments
+    }
 }
