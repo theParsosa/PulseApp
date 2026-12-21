@@ -1,13 +1,17 @@
 package com.pulse.data.backup
 
+import android.content.Context
 import androidx.room.withTransaction
 import com.pulse.data.database.PulseDatabaseHolder
 import com.pulse.data.database.toDomain
 import com.pulse.data.database.toEntity
+import com.pulse.data.preferences.PulsePreferences
 import com.pulse.domain.engine.StateMergeEngine
 import com.pulse.domain.engine.UniversalBackupSnapshot
-import com.pulse.domain.model.ItemCompletion
+import com.pulse.system.StudyReminderScheduler
+import com.pulse.widget.PulseWidgetUpdater
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.InputStream
@@ -28,6 +32,8 @@ data class BackupStats(
 
 class BackupManager(
     private val dbHolder: PulseDatabaseHolder,
+    private val context: Context? = null,
+    private val prefs: PulsePreferences? = null,
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -45,13 +51,15 @@ class BackupManager(
         }
     }
 
+    suspend fun previewJson(inputStream: InputStream): Result<BackupStats> = withContext(Dispatchers.IO) {
+        runCatching {
+            decodeValidated(inputStream).toStats()
+        }
+    }
+
     suspend fun importJson(inputStream: InputStream, mode: RestoreMode): Result<BackupStats> = withContext(Dispatchers.IO) {
         runCatching {
-            val raw = inputStream.bufferedReader().use { it.readText() }
-            val incoming = json.decodeFromString<UniversalBackupSnapshot>(raw)
-            require(incoming.schemaVersion in 1..2) {
-                "نسخه فایل پشتیبان (${incoming.schemaVersion}) پشتیبانی نمی‌شود."
-            }
+            val incoming = decodeValidated(inputStream)
             val db = dbHolder.realDb
             val finalSnapshot = when (mode) {
                 RestoreMode.REPLACE_ALL -> incoming
@@ -77,8 +85,42 @@ class BackupManager(
                     clearExisting = clear,
                 )
             }
+            // Reconcile external surfaces after transactional restore succeeds.
+            context?.let { ctx ->
+                runCatching { PulseWidgetUpdater.updateAll(ctx) }
+                prefs?.let { p ->
+                    runCatching {
+                        val s = p.settings.first()
+                        StudyReminderScheduler.sync(ctx, s.reminderEnabled, s.reminderHour, s.reminderMinute)
+                    }
+                }
+            }
             finalSnapshot.toStats()
         }
+    }
+
+    private fun decodeValidated(inputStream: InputStream): UniversalBackupSnapshot {
+        val raw = inputStream.use { stream ->
+            val buffer = ByteArray(MAX_BACKUP_BYTES + 1)
+            var total = 0
+            while (total < buffer.size) {
+                val read = stream.read(buffer, total, buffer.size - total)
+                if (read <= 0) break
+                total += read
+            }
+            require(total > 0) { "فایل پشتیبان خالیه." }
+            require(total <= MAX_BACKUP_BYTES) { "حجم فایل پشتیبان بیشتر از حد مجازه." }
+            String(buffer, 0, total, Charsets.UTF_8)
+        }
+        val incoming = json.decodeFromString<UniversalBackupSnapshot>(raw)
+        require(incoming.schemaVersion in 1..2) {
+            "نسخه فایل پشتیبان (${incoming.schemaVersion}) پشتیبانی نمی‌شه."
+        }
+        return incoming
+    }
+
+    private companion object {
+        const val MAX_BACKUP_BYTES = 16 * 1024 * 1024 // 16 MB guard against OOM
     }
 
     private suspend fun readSnapshot(db: com.pulse.data.database.PulseDatabase): UniversalBackupSnapshot {

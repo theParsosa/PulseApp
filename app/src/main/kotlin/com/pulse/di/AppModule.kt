@@ -31,7 +31,7 @@ import org.koin.dsl.module
 val appModule = module {
     single { PulsePreferences(androidContext()) }
     single { PulseDatabaseHolder(androidContext(), get()) }
-    single { BackupManager(get()) }
+    single { BackupManager(get(), androidContext(), get()) }
     single { PulseApiClient(OkHttp.create()) }
     single { DistractionTracker(androidContext()) }
     single { ErrorAttachmentStore(androidContext()) }

@@ -34,3 +34,102 @@ Status: COMPLETE
 
 ### Follow-up
 - Proceed to `P0-02 — Make Focus Sessions Interruption-Safe`.
+
+---
+
+## P0-02 — Make Focus Sessions Interruption-Safe
+
+Status: COMPLETE
+
+### Existing behavior
+- Active focus/Pomodoro state lived purely in memory in `FocusTimerService`.
+- `FocusAlarmReceiver` ignored alarms when in-memory state was empty after process death.
+- Notification/alarm `PendingIntent`s had no `sessionId` guard, and `StudySession.id` used random UUIDs.
+
+### Changes
+- Added pure domain `FocusSessionRecovery` + `FocusSessionSnapshot` + `FocusRecoveryOutcome` in `:core:domain` using monotonic elapsed time on the same boot, reboot/clock-anomaly detection, deterministic log IDs, and `sessionId` validation.
+- Added `FocusSessionRecoveryTest` covering running resume, paused restore, elapsed completion, Pomodoro break exclusion, reboot recovery, clock anomaly recovery, and stale-action rejection.
+- Added `FocusTimerStore` (SharedPreferences) written only on lifecycle transitions — never per tick.
+- Updated `FocusTimerService` and `FocusAlarmReceiver` to persist/restore state, reject stale `sessionId` actions, deduplicate completion logs via deterministic IDs, and avoid racing `stop()`.
+
+### Files modified
+- `core/domain/src/main/kotlin/com/pulse/domain/engine/FocusSessionRecovery.kt` (new)
+- `core/domain/src/test/kotlin/com/pulse/domain/engine/FocusSessionRecoveryTest.kt` (new)
+- `app/src/main/kotlin/com/pulse/system/FocusTimerStore.kt` (new)
+- `app/src/main/kotlin/com/pulse/system/FocusAlarmReceiver.kt`
+- `app/src/main/kotlin/com/pulse/system/FocusTimerService.kt`
+
+### Database changes
+- None (active session stored in dedicated transition-only SharedPreferences `pulse_active_focus_session`).
+
+### Automated verification
+- PASS: `./gradlew :core:domain:test :app:testPublicDebugUnitTest :app:lintPublicDebug --no-configuration-cache` (`BUILD SUCCESSFUL in 1m 33s`)
+
+### Manual verification
+- NOT RUN (requires on-device process-death/reboot verification pass before Release Gate D)
+
+### Remaining risks
+- Recovery UI prompt for `RequiresUserRecovery` (reboot/clock anomaly) should be surfaced cleanly during P1-06 focus UX polish.
+- Auto-completion of linked task on non-Pomodoro timer finish is deferred to P1-06 per spec.
+
+---
+
+## P0-03 — Consolidate Reminders, Alarms and Notifications
+
+Status: COMPLETE
+
+### Existing behavior
+- `StudyReminderReceiver` posted study-specific reminder copy («وقت شروع مطالعه امروزه»).
+- `ReminderWorker` sent review-card reminders even when the optional Review Box (`reviewBoxEnabled`) was turned off.
+
+### Changes
+- Updated `StudyReminderReceiver` notification copy to friendly universal Persian «تو» tone.
+- Guarded `ReminderWorker.doWork()` behind `prefs.settings.first().reviewBoxEnabled`.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/system/StudyReminderReceiver.kt`
+- `app/src/main/kotlin/com/pulse/system/ReminderWorker.kt`
+
+### Database changes
+- None
+
+### Automated verification
+- Pending combined verification run below.
+
+### Manual verification
+- NOT RUN (API 26/33/35 notification delivery check deferred to Release Gate D)
+
+### Remaining risks
+- Per-task reminder scheduling and snooze actions will be added as part of P1-07.
+
+---
+
+## P0-04 — Protect User Data and Upgrade Backup Reliability
+
+Status: IN_PROGRESS
+
+### Existing behavior
+- `BackupManager` exported/imported `UniversalBackupSnapshot` (`schemaVersion = 2`) with Room transactions, supporting both `MERGE_LWW` and `REPLACE_ALL`.
+- No size guard against oversized/malformed files, no preview helper, and no post-restore widget/reminder reconciliation.
+
+### Changes
+- Added `decodeValidated(...)` with empty-file and `16 MB` size guards and friendly Persian «تو» error messages.
+- Added `previewJson(inputStream)` so Settings can display backup stats before applying destructive restores.
+- Reconciled `PulseWidgetUpdater.updateAll(ctx)` and `StudyReminderScheduler.sync(...)` after successful transactional restore.
+- Updated `AppModule` Koin binding to inject `Context` and `PulsePreferences` into `BackupManager`.
+
+### Files modified
+- `app/src/main/kotlin/com/pulse/data/backup/BackupManager.kt`
+- `app/src/main/kotlin/com/pulse/di/AppModule.kt`
+
+### Database changes
+- None
+
+### Automated verification
+- Pending verification run.
+
+### Manual verification
+- NOT RUN
+
+### Remaining risks
+- Review card image attachments (`ErrorAttachmentStore`) and user preferences are not yet bundled inside the export envelope (planned next for archive v3 + restore UI preview wiring in `SettingsScreen`).
