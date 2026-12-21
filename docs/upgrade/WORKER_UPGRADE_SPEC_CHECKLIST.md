@@ -21,7 +21,7 @@
 - [x] **P1-03** Consistent Undo & destructive-action contract (`PlanViewModel`: `ShowBatchUndo` for batch & overdue moves; `TodayViewModel`: undo)
 - [x] **P1-04** Plan triage & batch scheduling (`5c859d4`: multi-select bar in `PlanScreen` + `UndoBatchMove`)
 - [x] **P1-05** Calendar planning surface (`be30e50` + direct `+` add task on selected date)
-- [x] **P1-06** Focus completion safety (`893733d` + lightweight completion dialog in `FocusTimerScreen`) — *Remaining: reboot recovery UI sheet*
+- [x] **P1-06** Focus completion safety (`893733d` + completion dialog + reboot/clock-anomaly recovery dialog in `TodayScreen`)
 - [x] **P1-07** Widget & Quick Tile consistency (`563be4b`: widget auto-refresh, empty state, bidi, Quick Tile resume/sync + `NextActionSelector`)
 - [x] **P1-08** Onboarding & contextual permission friction audit (skippable, optional permissions, universal friendly Persian copy)
 

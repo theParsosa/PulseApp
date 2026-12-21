@@ -419,15 +419,18 @@ Status: COMPLETE
 
 ---
 
-## P1-06 — Focus Completion Dialog
+## P1-06 — Focus Completion & Recovery UI
 
-Status: COMPLETE (reboot recovery UI sheet deferred)
+Status: COMPLETE
 
 ### Changes
 - Added a lightweight `AlertDialog` in `FocusTimerScreen` when `remainingSeconds` hits `0` («تمرکزت تموم شد» with recorded duration and linked task title), never silently completing the linked task.
+- Exposed `FocusTimerService.pendingRecovery` (`RequiresUserRecovery` state) with `resumeRecovery` / `dismissRecovery` helpers and surfaced an explicit `AlertDialog` in `TodayScreen` («یه جلسه‌ی تمرکز نیمه‌کاره داری» — «ادامه بده» / «نادیده بگیر»).
 
 ### Files modified
 - `app/src/main/kotlin/com/pulse/feature/today/FocusTimerScreen.kt`
+- `app/src/main/kotlin/com/pulse/system/FocusTimerService.kt`
+- `app/src/main/kotlin/com/pulse/feature/today/TodayScreen.kt`
 
 ---
 
