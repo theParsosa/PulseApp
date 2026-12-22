@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Pulse</string>
-    <string name="app_name_public">Pulse</string>
-    <string name="app_name_personal">Pulse Personal</string>
+    <string name="app_name">Bejonb</string>
+    <string name="app_name_public">بجنب</string>
+    <string name="app_name_personal">بجنب شخصی</string>
     <string name="shortcut_snap_error">ثبت سریع کارت مرور</string>
-    <string name="notif_review_title">جعبه مرور پالس</string>
+    <string name="notif_review_title">جعبه مرور بجنب</string>
     <string name="notif_review_body">امروز %1$s مورد منتظر مرور است.</string>
-    <string name="channel_reminders">یادآورهای مطالعه پالس</string>
-    <string name="channel_focus_timer">تایمر تمرکز پالس</string>
+    <string name="channel_reminders">یادآورهای بجنب</string>
+    <string name="channel_focus_timer">تایمر تمرکز بجنب</string>
     <string name="focus_default_title">مطالعه تمرکزی</string>
     <string name="focus_paused">متوقف شده</string>
     <string name="action_resume">ادامه</string>
@@ -17,9 +17,9 @@
     <string name="action_undo">بازگردانی</string>
     <string name="tile_active">تایمر فعال</string>
     <string name="tile_paused">تمرکز متوقف</string>
-    <string name="tile_start">شروع پالس</string>
+    <string name="tile_start">شروع بجنب</string>
     <string name="tile_default_title">جلسه تمرکز</string>
-    <string name="widget_today_title">پالس امروز</string>
+    <string name="widget_today_title">بجنب امروز</string>
     <string name="widget_minutes_progress">%1$s / %2$s دقیقه</string>
     <string name="widget_days_to_exam">%1$s روز تا %2$s</string>
     <string name="widget_first_tasks">وظایف اول امروز</string>

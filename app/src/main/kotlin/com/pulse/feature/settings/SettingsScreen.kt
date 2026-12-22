@@ -621,7 +621,7 @@ fun SettingsScreen(
                         icon = Icons.Rounded.CloudDone,
                         iconContainerColor = cs.secondaryContainer,
                         iconContentColor = cs.onSecondaryContainer,
-                        onClick = { backupExporter.launch("pulse-backup.json") },
+                        onClick = { backupExporter.launch("bejonb-backup.json") },
                     )
                     SegmentedActionRow(
                         title = "بازیابی از نسخه پشتیبان",
@@ -900,7 +900,7 @@ private fun AccentPresetPickerRow(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "پالت رنگی پالس",
+                    text = "پالت رنگی بجنب",
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                 )
                 val activePreset = PulseAccentPresets.firstOrNull { it.id == selectedId } ?: PulseAccentPresets.first()

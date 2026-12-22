@@ -1,17 +1,17 @@
 <div dir="rtl">
 
-# Pulse (پالس)
+# بجنب (Bejonb)
 
 **برنامه‌ریز روزانه، تایمر تمرکز و تقویم سه‌گانه فارسی با دستیار هوشمند**
 
-[![GitHub Release](https://img.shields.io/github/v/release/theParsosa/PulseApp?include_prereleases&label=نسخه%20فعلی&color=0F766E)](https://github.com/theParsosa/PulseApp/releases)
-[![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-141619)](https://github.com/theParsosa/PulseApp/releases)
-[![Language](https://img.shields.io/badge/Kotlin-Compose%20Material%203-0F766E)](#معماری-فنی)
+[![GitHub Release](https://img.shields.io/github/v/release/theParsosa/Bejonb?include_prereleases&label=نسخه%20فعلی&color=0E7F78)](https://github.com/theParsosa/Bejonb/releases)
+[![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-141619)](https://github.com/theParsosa/Bejonb/releases)
+[![Language](https://img.shields.io/badge/Kotlin-Compose%20Material%203-0E7F78)](#معماری-فنی)
 
-![پوستر معرفی پالس](docs/assets/pulse-poster.png)
+![پوستر معرفی بجنب](docs/assets/pulse-poster.png)
 
-> **نسخه بتای عمومی (`0.9.0-beta.3`)**  
-> این نسخه برای آزمایش امکانات، کشف باگ‌ها و دریافت پیشنهادهای شما پیش از انتشار نسخه `1.0.0` منتشر شده است. نظر یا پیشنهادتان را در بخش [Issues](https://github.com/theParsosa/PulseApp/issues) ثبت کنید.
+> **نسخه آزمایشی عمومی (`1.0.0-rc.1`)**  
+> این نسخه برای آزمایش امکانات، کشف باگ‌ها و دریافت پیشنهادهای شما پیش از انتشار نسخه `1.0.0` منتشر شده است. نظر یا پیشنهادتان را در بخش [Issues](https://github.com/theParsosa/Bejonb/issues) ثبت کنید.
 
 ---
 
@@ -31,7 +31,7 @@
 
 ---
 
-## جریان کار در پالس
+## جریان کار در بجنب
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,7 @@ flowchart LR
 
 ## نصب نسخه بتا روی اندروید
 
-1. وارد بخش [Releases](https://github.com/theParsosa/PulseApp/releases) شوید و فایل `Pulse-v*.apk` را دانلود کنید.
+1. وارد بخش [Releases](https://github.com/theParsosa/Bejonb/releases) شوید و فایل `Bejonb-v*.apk` را دانلود کنید.
 2. فایل را روی گوشی اندروید ۸ به بالا نصب کنید.
 3. از آن پس برنامه به‌صورت خودکار (یا از بخش **تنظیمات ← به‌روزرسانی برنامه**) نسخه‌های جدید را بررسی، دانلود و نصب می‌کند.
 

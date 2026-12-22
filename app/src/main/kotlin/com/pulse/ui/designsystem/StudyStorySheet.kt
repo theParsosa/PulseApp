@@ -206,7 +206,7 @@ fun StudyStorySheet(
                             val ok = StudyStoryGenerator.saveStoryToGallery(context, data, palette)
                             busy = false
                             onShowMessage(
-                                if (ok) "کارت مطالعه در گالری (Pictures/Pulse) ذخیره شد"
+                                if (ok) "کارت روزانه در گالری (Pictures/Bejonb) ذخیره شد"
                                 else "ذخیره تصویر انجام نشد",
                             )
                         }
@@ -629,7 +629,7 @@ private fun PulseMinimalLogoBadge(
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(com.pulse.R.drawable.ic_pulse_logo_mono),
-                contentDescription = "پالس",
+                contentDescription = "بجنب",
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(iconTint),
                 modifier = Modifier.size(20.dp),
             )

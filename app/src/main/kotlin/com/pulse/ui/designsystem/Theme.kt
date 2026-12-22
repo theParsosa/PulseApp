@@ -477,7 +477,7 @@ private val WarmPaperDarkColors = darkColorScheme(
 )
 
 val PulseAccentPresets: List<PulseAccentPreset> = listOf(
-    PulseAccentPreset("pulse", "پالس", Color(0xFF0E7F78), Color(0xFF56D8CE), PulseBrandLightColors, PulseBrandDarkColors),
+    PulseAccentPreset("pulse", "بجنب", Color(0xFF0E7F78), Color(0xFF56D8CE), PulseBrandLightColors, PulseBrandDarkColors),
     PulseAccentPreset("lavender", "یاسی آرام", Color(0xFF6750A4), Color(0xFFCDBCFF), PastelLightColors, PastelDarkColors),
     PulseAccentPreset("warm_paper", "کاغذ گرم", Color(0xFFB45235), Color(0xFFD9957E), WarmPaperLightColors, WarmPaperDarkColors),
     PulseAccentPreset("iris", "نیلی زد", Color(0xFF5646D6), Color(0xFFC7BFFF), IrisLightColors, IrisDarkColors),

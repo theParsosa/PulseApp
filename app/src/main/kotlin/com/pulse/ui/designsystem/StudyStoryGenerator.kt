@@ -105,7 +105,7 @@ object StudyStoryGenerator {
         dir.listFiles()?.forEach { f ->
             if (f.name.startsWith("pulse_story_")) runCatching { f.delete() }
         }
-        val outFile = File(dir, "pulse_story_${LocalDate.now()}_${System.currentTimeMillis() % 10000}.png")
+        val outFile = File(dir, "bejonb_story_${LocalDate.now()}_${System.currentTimeMillis() % 10000}.png")
         FileOutputStream(outFile).use { fos ->
             bmp.compress(Bitmap.CompressFormat.PNG, 100, fos)
         }
@@ -137,7 +137,7 @@ object StudyStoryGenerator {
                 val values = ContentValues().apply {
                     put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                     put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Pulse")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Bejonb")
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
                 val resolver = context.contentResolver
@@ -153,7 +153,7 @@ object StudyStoryGenerator {
                 @Suppress("DEPRECATION")
                 val picDir = File(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                    "Pulse",
+                    "Bejonb",
                 ).apply { mkdirs() }
                 val file = File(picDir, fileName)
                 FileOutputStream(file).use { os ->

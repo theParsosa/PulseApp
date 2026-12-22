@@ -20,6 +20,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PulseAndroid"
+rootProject.name = "BejonbAndroid"
 include(":core:domain")
 include(":app")

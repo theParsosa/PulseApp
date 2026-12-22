@@ -59,9 +59,9 @@ class AppUpdateChecker(
     ): Result<AvailableAppUpdate?> = withContext(Dispatchers.IO) {
         runCatching {
             val req = Request.Builder()
-                .url("https://api.github.com/repos/theParsosa/PulseApp/releases?per_page=10")
+                .url("https://api.github.com/repos/theParsosa/Bejonb/releases?per_page=10")
                 .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "PulseApp/${BuildConfig.VERSION_NAME}")
+                .header("User-Agent", "Bejonb/${BuildConfig.VERSION_NAME}")
                 .build()
 
             val body = client.newCall(req).execute().use { resp ->
@@ -110,7 +110,7 @@ class AppUpdateChecker(
 
             val req = Request.Builder()
                 .url(downloadUrl)
-                .header("User-Agent", "PulseApp/${BuildConfig.VERSION_NAME}")
+                .header("User-Agent", "Bejonb/${BuildConfig.VERSION_NAME}")
                 .build()
 
             client.newCall(req).execute().use { resp ->

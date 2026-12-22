@@ -278,12 +278,12 @@ private fun OnboardingWelcomeStep() {
     ) {
         androidx.compose.foundation.Image(
             painter = androidx.compose.ui.res.painterResource(com.pulse.R.drawable.ic_pulse_logo_color),
-            contentDescription = "لوگوی پالس",
+            contentDescription = "لوگوی بجنب",
             modifier = Modifier.size(62.dp),
         )
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("به پالس خوش اومدی", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("به بجنب خوش اومدی", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
             text = "کارهات رو مرتب کن، روی چیزی که مهمه تمرکز کن.",
             style = MaterialTheme.typography.bodyMedium,
@@ -422,7 +422,7 @@ private fun OnboardingFeaturesPermissionsStep(
                 Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = cs.secondary)
                 Column(modifier = Modifier.weight(1f)) {
                     Text("اتصال تقویم گوشی و گوگل", style = MaterialTheme.typography.titleSmall)
-                    Text("نمایش کلاس‌ها و جلسات در تقویم پالس", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    Text("نمایش کلاس‌ها و جلسات در تقویم بجنب", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
                 if (calGranted) {
                     Icon(Icons.Rounded.Check, contentDescription = null, tint = cs.secondary)

@@ -53,28 +53,28 @@ jobs:
             VERSION_TAG="v$(grep -m1 'versionName = ' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')"
           fi
           mkdir -p dist
-          cp app/build/outputs/apk/public/release/app-public-release.apk "dist/Pulse-${VERSION_TAG}.apk"
+          cp app/build/outputs/apk/public/release/app-public-release.apk "dist/Bejonb-${VERSION_TAG}.apk"
           echo "tag=${VERSION_TAG}" >> "$GITHUB_OUTPUT"
-          echo "apk=dist/Pulse-${VERSION_TAG}.apk" >> "$GITHUB_OUTPUT"
+          echo "apk=dist/Bejonb-${VERSION_TAG}.apk" >> "$GITHUB_OUTPUT"
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Pulse-${{ steps.prep.outputs.tag }}
+          name: Bejonb-${{ steps.prep.outputs.tag }}
           path: ${{ steps.prep.outputs.apk }}
 
       - name: Publish GitHub Pre-Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.prep.outputs.tag }}
-          name: "Pulse ${{ steps.prep.outputs.tag }} (Public Beta)"
+          name: "Bejonb ${{ steps.prep.outputs.tag }} (Public Beta)"
           prerelease: true
           generate_release_notes: true
           files: ${{ steps.prep.outputs.apk }}
           body: |
-            ## Pulse `${{ steps.prep.outputs.tag }}` — Public Beta
+            ## Bejonb `${{ steps.prep.outputs.tag }}` — Public Beta
 
-            نسخه بتای عمومی **Pulse** برای تست امکانات و دریافت بازخورد شما.
+            نسخه آزمایشی عمومی **بجنب (Bejonb)** برای تست امکانات و دریافت بازخورد شما.
             لطفاً باگ‌ها، پیشنهادها و ویژگی‌های مورد نظرتان را در بخش Issues ثبت کنید.
 
             ### Contributors
