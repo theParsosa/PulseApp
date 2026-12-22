@@ -34,61 +34,61 @@ data class PulseAccentPreset(
     val dark: ColorScheme,
 )
 
-// Signature Pulse Brand Palette — balanced multi-hue ribbon harmony (Teal / Violet / Coral-Amber)
+// Signature Bejonb Brand Palette — Indigo Dawn & Persian Rose
 private val PulseBrandLightColors = lightColorScheme(
-    primary = Color(0xFF0E7F78),             // Calm logo teal (primary action — no purple overload)
+    primary = Color(0xFF243150),             // Indigo Dawn (calm, distinctive, authoritative)
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFBFEEE9),    // Airy aqua-teal container
-    onPrimaryContainer = Color(0xFF002421),
-    secondary = Color(0xFF6B3FD1),           // Logo violet (highlights, focus, badges)
+    primaryContainer = Color(0xFFDCE3F5),
+    onPrimaryContainer = Color(0xFF0E182E),
+    secondary = Color(0xFFC4455E),           // Persian Rose (warm highlights, focus momentum)
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFEBE0FF),
-    onSecondaryContainer = Color(0xFF23005B),
-    tertiary = Color(0xFFD95826),            // Logo coral-amber (energy, essential priorities)
+    secondaryContainer = Color(0xFFFFDCE2),
+    onSecondaryContainer = Color(0xFF3E0818),
+    tertiary = Color(0xFFB53029),            // Warm Crimson Terracotta (essentials, sparks)
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFDDD0),
-    onTertiaryContainer = Color(0xFF3A0D00),
-    background = Color(0xFFFCFBF8),          // Warm neutral gallery pearl (lets all 3 hues sing!)
-    onBackground = Color(0xFF19191E),
-    surface = Color(0xFFFCFBF8),
-    onSurface = Color(0xFF19191E),
-    surfaceVariant = Color(0xFFE4E1E8),
-    onSurfaceVariant = Color(0xFF47454E),
+    tertiaryContainer = Color(0xFFFFDBD6),
+    onTertiaryContainer = Color(0xFF3D0604),
+    background = Color(0xFFFBF8F7),          // Warm gallery porcelain
+    onBackground = Color(0xFF1A1B22),
+    surface = Color(0xFFFBF8F7),
+    onSurface = Color(0xFF1A1B22),
+    surfaceVariant = Color(0xFFE7E0E3),
+    onSurfaceVariant = Color(0xFF4A4449),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF3F0F4),
-    surfaceContainer = Color(0xFFEAE6ED),    // Crisp separation against #FCFBF8 background
-    surfaceContainerHigh = Color(0xFFE0DCE5),
-    surfaceContainerHighest = Color(0xFFD7D2DC),
-    outline = Color(0xFF797582),
-    outlineVariant = Color(0xFFC9C4CF),
+    surfaceContainerLow = Color(0xFFF3EEF0),
+    surfaceContainer = Color(0xFFEAE3E6),    // Crisp separation against #FBF8F7
+    surfaceContainerHigh = Color(0xFFE1D8DC),
+    surfaceContainerHighest = Color(0xFFD8CFD3),
+    outline = Color(0xFF7B7378),
+    outlineVariant = Color(0xFFCBC1C6),
 )
 
 private val PulseBrandDarkColors = darkColorScheme(
-    primary = Color(0xFF56D8CE),             // Luminous logo teal
-    onPrimary = Color(0xFF003733),
-    primaryContainer = Color(0xFF08524D),
-    onPrimaryContainer = Color(0xFFBFEEE9),
-    secondary = Color(0xFFC9B4FF),           // Soft logo violet
-    onSecondary = Color(0xFF381082),
-    secondaryContainer = Color(0xFF4F28A3),
-    onSecondaryContainer = Color(0xFFEBE0FF),
-    tertiary = Color(0xFFFFAB89),            // Warm logo coral-peach
-    onTertiary = Color(0xFF5B1B00),
-    tertiaryContainer = Color(0xFF812E0D),
-    onTertiaryContainer = Color(0xFFFFDDD0),
-    background = Color(0xFF101116),          // Clean obsidian-slate (neutral, lets teal/violet/coral shine)
-    onBackground = Color(0xFFE7E5EC),
-    surface = Color(0xFF101116),
-    onSurface = Color(0xFFE7E5EC),
-    surfaceVariant = Color(0xFF44434E),
-    onSurfaceVariant = Color(0xFFC6C3CE),
-    surfaceContainerLowest = Color(0xFF0B0C10),
-    surfaceContainerLow = Color(0xFF17181F),
-    surfaceContainer = Color(0xFF1E2029),
-    surfaceContainerHigh = Color(0xFF282A35),
-    surfaceContainerHighest = Color(0xFF323542),
-    outline = Color(0xFF908D9A),
-    outlineVariant = Color(0xFF44434E),
+    primary = Color(0xFFB5C7F2),             // Dawn Periwinkle-Indigo
+    onPrimary = Color(0xFF162442),
+    primaryContainer = Color(0xFF2B3B61),
+    onPrimaryContainer = Color(0xFFDCE3F5),
+    secondary = Color(0xFFF48FA0),           // Luminous Persian Rose
+    onSecondary = Color(0xFF4D1022),
+    secondaryContainer = Color(0xFF692234),
+    onSecondaryContainer = Color(0xFFFFDCE2),
+    tertiary = Color(0xFFF29B8E),            // Soft Coral-Terracotta
+    onTertiary = Color(0xFF4E1410),
+    tertiaryContainer = Color(0xFF6B251F),
+    onTertiaryContainer = Color(0xFFFFDBD6),
+    background = Color(0xFF0F121A),          // Deep Indigo Dawn night canvas
+    onBackground = Color(0xFFE6E3EA),
+    surface = Color(0xFF0F121A),
+    onSurface = Color(0xFFE6E3EA),
+    surfaceVariant = Color(0xFF44434D),
+    onSurfaceVariant = Color(0xFFC7C2CA),
+    surfaceContainerLowest = Color(0xFF0A0C12),
+    surfaceContainerLow = Color(0xFF161A25),
+    surfaceContainer = Color(0xFF1D2230),
+    surfaceContainerHigh = Color(0xFF272D3F),
+    surfaceContainerHighest = Color(0xFF31384D),
+    outline = Color(0xFF908C96),
+    outlineVariant = Color(0xFF44434D),
 )
 
 // Default Soft Pastel M3 Palette (Lavender / Sage / Peach)
@@ -477,7 +477,7 @@ private val WarmPaperDarkColors = darkColorScheme(
 )
 
 val PulseAccentPresets: List<PulseAccentPreset> = listOf(
-    PulseAccentPreset("pulse", "بجنب", Color(0xFF0E7F78), Color(0xFF56D8CE), PulseBrandLightColors, PulseBrandDarkColors),
+    PulseAccentPreset("pulse", "بجنب", Color(0xFF243150), Color(0xFFF48FA0), PulseBrandLightColors, PulseBrandDarkColors),
     PulseAccentPreset("lavender", "یاسی آرام", Color(0xFF6750A4), Color(0xFFCDBCFF), PastelLightColors, PastelDarkColors),
     PulseAccentPreset("warm_paper", "کاغذ گرم", Color(0xFFB45235), Color(0xFFD9957E), WarmPaperLightColors, WarmPaperDarkColors),
     PulseAccentPreset("iris", "نیلی زد", Color(0xFF5646D6), Color(0xFFC7BFFF), IrisLightColors, IrisDarkColors),

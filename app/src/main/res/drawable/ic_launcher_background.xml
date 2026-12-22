@@ -16,10 +16,10 @@
                     android:color="#FFFFFFFF"
                     android:offset="0" />
                 <item
-                    android:color="#FFF7F4FC"
-                    android:offset="0.7" />
+                    android:color="#FFF8F3F4"
+                    android:offset="0.65" />
                 <item
-                    android:color="#FFEEEAF8"
+                    android:color="#FFF0ECF2"
                     android:offset="1" />
             </gradient>
         </aapt:attr>
